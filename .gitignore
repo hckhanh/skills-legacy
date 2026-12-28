@@ -5,3 +5,6 @@
 /.claude/skills/
 /.codex/skills/
 /skills-lock.json
+
+# IDEs
+.idea

@@ -2,48 +2,43 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-gh skill publish --dry-run
-
 shopt -s nullglob
-skills=(*/SKILL.md)
+misplaced=(*/SKILL.md)
+if [[ -e SKILL.md ]] || (( ${#misplaced[@]} > 0 )); then
+  echo "Move root-level skills to skills/<name>/SKILL.md." >&2
+  exit 1
+fi
+
+skills=(skills/*/SKILL.md)
 if (( ${#skills[@]} == 0 )); then
-  echo "Expected at least one <name>/SKILL.md at the repository root." >&2
+  echo "Expected at least one skills/<name>/SKILL.md." >&2
   exit 1
 fi
 
 repo=$PWD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-gh skill install . --from-local --all --dir "$work/github"
+
+# Keep the validator and its dependencies together outside the checkout.
+cp scripts/validate.mjs "$work/"
 (
-  cd "$work"
   unset GH_TOKEN GITHUB_TOKEN
-  npx --yes skills@1.12.2 add "$repo" --project --agent codex --skill '*' --copy --yes --no-telemetry
+  npm install --prefix "$work" --no-save skills@1.12.2 yaml@2.9.1
+  node "$work/validate.mjs" "${skills[@]}"
+  cd "$work"
+  ./node_modules/.bin/skills add "$repo" --project --agent codex --skill '*' --copy --yes --no-telemetry
 )
 
-for target in "$work/github" "$work/.agents/skills"; do
-  installed=("$target"/*/SKILL.md)
-  if (( ${#installed[@]} != ${#skills[@]} )); then
-    echo "Expected ${#skills[@]} skills in $target, found ${#installed[@]}." >&2
-    exit 1
-  fi
-done
-
-# gh rewrites the YAML to add source tracking and removes leading blank lines.
-instructions() {
-  sed -e '1,/^---[[:space:]]*$/d' -e '/[^[:space:]]/,$!d' "$1"
-}
+target="$work/.agents/skills"
+installed=("$target"/*/SKILL.md)
+if (( ${#installed[@]} != ${#skills[@]} )); then
+  echo "Expected ${#skills[@]} skills in $target, found ${#installed[@]}." >&2
+  exit 1
+fi
 
 for file in "${skills[@]}"; do
-  name=${file%/*}
+  dir=${file%/*}
+  name=${dir##*/}
   echo "Checking $name"
-  diff -ru "$name" "$work/.agents/skills/$name"
-  diff -ru -x SKILL.md "$name" "$work/github/$name"
-  instructions "$file" > "$work/source"
-  instructions "$work/github/$file" > "$work/installed"
-  if [[ ! -s "$work/source" ]]; then
-    echo "$file has no instructions." >&2
-    exit 1
-  fi
-  diff -u "$work/source" "$work/installed"
+  diff -ru "$dir" "$target/$name"
 done

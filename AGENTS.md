@@ -4,7 +4,7 @@ Start with a recurring request and the specific decision or procedure an agent t
 
 ## Structure
 
-- Use a top-level directory named after the skill. Match the `name` in `SKILL.md` exactly, using lowercase letters, digits and single hyphens between words.
+- Put each skill in `skills/<name>/SKILL.md`. Match the directory name to the `name` field exactly, using lowercase letters, digits and single hyphens between words.
 - Include `license: MIT` for original work and a `description` that says what the skill does and when to use it. Follow the [Agent Skills specification](https://agentskills.io/specification).
 - Put essential decisions, scope limits, failure handling and verification in the body. Link longer guidance from there with paths relative to the skill directory. Bundle scripts, references, assets or optional `agents/openai.yaml` metadata only when the skill needs them.
 - Keep the installed directory self-contained. Avoid machine-specific paths, personal data, credentials and installer-generated tracking metadata. Document required tools and access. If an optional tool improves the result, explain how to proceed without it.
@@ -12,7 +12,7 @@ Start with a recurring request and the specific decision or procedure an agent t
 
 ## Review
 
-Run `./scripts/check.sh` and inspect the files the two installers distribute. Exercise any changed helpers with representative inputs and a failure case in a disposable workspace.
+Run `./scripts/check.sh` and inspect the files Vercel Skills CLI installs. Exercise any changed helpers with representative inputs and a failure case in a disposable workspace.
 
 For a new or changed behavior, try a realistic request and a nearby request that should produce a different decision. Check the resulting work and side effects. Record the requests, expected outcomes, observed behavior and any gaps in the change summary.
 
