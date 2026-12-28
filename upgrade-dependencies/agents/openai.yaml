@@ -1,0 +1,4 @@
+interface:
+  display_name: "Upgrade Dependencies"
+  short_description: "Upgrade dependencies and CLIs, or compare releases"
+  default_prompt: "Use $upgrade-dependencies to upgrade the named dependencies and CLI tools, assess new and previously unused features for each, and implement and test the ones that fit this project."

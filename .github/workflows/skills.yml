@@ -1,0 +1,74 @@
+name: Skills
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: New release tag for the entire collection (e.g. v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skills-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Validate skills and test installs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Validate and test both installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/check.sh
+
+  publish:
+    name: Publish skills
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # gh skill publish creates a release and its tag.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Publish the validated collection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected a release tag like v1.0.0." >&2
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            echo "Tag $TAG already exists." >&2
+            exit 1
+          fi
+
+          # gh skill publish targets the remote branch tip, not a local commit.
+          refs="repos/$GITHUB_REPOSITORY/git/ref"
+          if [[ "$(gh api "$refs/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "main has changed. Run the workflow again on the new revision." >&2
+            exit 1
+          fi
+          gh skill publish --tag "$TAG"
+          if [[ "$(gh api "$refs/tags/$TAG" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "Could not verify $TAG at $GITHUB_SHA. Inspect the release." >&2
+            exit 1
+          fi

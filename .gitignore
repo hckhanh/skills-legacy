@@ -1,0 +1,7 @@
+.DS_Store
+
+# Local installations are separate from the skills authored here.
+/.agents/skills/
+/.claude/skills/
+/.codex/skills/
+/skills-lock.json

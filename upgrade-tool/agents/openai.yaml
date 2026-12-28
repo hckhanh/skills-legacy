@@ -1,4 +1,0 @@
-interface:
-  display_name: "Upgrade Tool or Package"
-  short_description: "Upgrade tools and implement applicable capabilities"
-  default_prompt: "Use $upgrade-tool to upgrade each named tool, check both new and previously unused features against this project, and implement and test the ones that fit."

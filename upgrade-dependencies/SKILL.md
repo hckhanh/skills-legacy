@@ -1,11 +1,12 @@
 ---
-name: upgrade-tool
-description: Upgrade named tools and packages, discover useful new and previously unused features for each tool, and implement and test the ones that fit the project. Use also for explicit read-only release comparisons.
+name: upgrade-dependencies
+license: MIT
+description: Upgrade project dependencies and standalone CLI tools. For each named package, library, framework, runtime, or tool, assess new and previously unused features, then implement and test the ones that fit the project. Also use for version-only upgrades and read-only release comparisons.
 ---
 
-# Upgrade a Tool or Package
+# Upgrade Dependencies
 
-For a bare request such as `$upgrade-tool A to 2.1, B, C`, use 2.1 for A and resolve the appropriate target for B and C. For **each** tool, verify the version, discover useful features the project could adopt, and implement and test the ones that fit. This includes features available before the installed version, even when the tool is already current. An explicit comparison-only or version-only request takes precedence.
+For a bare request such as `$upgrade-dependencies A to 2.1, B, C`, use 2.1 for A and resolve the appropriate target for B and C. For **each** tool, verify the version, discover useful features the project could adopt, and implement and test the ones that fit. This includes features available before the installed version, even when the tool is already current. An explicit comparison-only or version-only request takes precedence.
 
 At intake, record the requested mode for each tool in a compact working checklist. For a full upgrade, track version verification, review of changes since the installed release, review of previously available capabilities, and the resulting adoption work separately. An already-current tool has an empty release interval and still gets the broader review. Carry open items through approval pauses, compatibility checks, and handoffs.
 
