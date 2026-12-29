@@ -4,6 +4,7 @@ My collection of [Agent Skills](https://agentskills.io/specification) for recurr
 
 | Skill | When to use it |
 | --- | --- |
+| [poe2-build-planner](skills/poe2-build-planner/SKILL.md) | Create or update a Path of Exile 2 `.build`, review progression and patch changes, or troubleshoot an official Build Planner import. |
 | [upgrade-dependencies](skills/upgrade-dependencies/SKILL.md) | Upgrade project dependencies and standalone CLI tools, adopt useful features, or compare releases without making changes. |
 
 ## Install

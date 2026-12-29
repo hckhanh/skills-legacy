@@ -1,0 +1,25 @@
+{
+  "patch": "training-B",
+  "scope": "Complete synthetic route. Omitted ranges cover levels 1-10. Each skill has one socket. Use the exact IDs below.",
+  "class": "Shadow",
+  "regularPath": ["haste", "edge", "guard", "shade"],
+  "levelPoints": 2,
+  "rewards": [{"name":"Book of Specialisation","sharedPoints":2,"weaponSetPointsFromSameBook":2}],
+  "amulet": { "instilled": "Resolve", "cost": 0 },
+  "ascendancy": { "id": "Shadow1", "trialPoints": 2, "path": ["shadow_small", "first_blood"] },
+  "equipment": { "Weapon1": "Dagger", "Offhand1": "Dagger" },
+  "spiritAvailable": 30,
+  "skills": [
+    { "name": "Blade of Night", "source": "cut", "id": "Metadata/Items/Gems/SkillGemBladeOfNight" },
+    { "name": "Ghost Dance", "source": "Spirit", "reservation": 30, "id": "Metadata/Items/Gems/SkillGemGhostDance" },
+    { "name": "Bloodstalker", "source": "first_blood", "id": "Metadata/Items/Gems/SkillGemAscendancyBloodstalker" },
+    { "name": "Dagger Stab", "source": "two daggers", "id": "Metadata/Items/Gem/SkillGemPlayerDefaultDaggerDagger" }
+  ],
+  "supports": [
+    { "name": "Storm", "target": "Blade of Night", "effect": "lightning", "id": "Metadata/Items/Gems/SupportGemStorm" },
+    { "name": "Rend", "target": "Blade of Night", "effect": "physical", "id": "Metadata/Items/Gems/SupportGemRend" },
+    { "name": "Conceal", "target": "Bloodstalker", "effect": "stealth", "id": "Metadata/Items/Gems/SupportGemConceal" },
+    { "name": "Pin", "target": "Dagger Stab", "effect": "physical", "id": "Metadata/Items/Gems/SupportGemPin" },
+    { "name": "Veil", "target": "Ghost Dance", "effect": "evasion", "reservation": 0, "id": "Metadata/Items/Gems/SupportGemVeil" }
+  ]
+}
