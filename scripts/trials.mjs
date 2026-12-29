@@ -12,6 +12,13 @@ function fileState(path) {
   return { data: readFileSync(path).toString("base64"), mode: lstatSync(path).mode & 0o7777 };
 }
 
+// Git records only the owner's executable bit. Normalize checkout inputs
+// before hashing and restoring them, but keep every bit in live snapshots.
+function sourceFile(path) {
+  const { data, mode } = fileState(path);
+  return { data, mode: mode & 0o100 ? 0o755 : 0o644 };
+}
+
 function restore(root, files) {
   for (const [path, { data, mode }] of Object.entries(files)) {
     const dest = join(root, path);
@@ -21,17 +28,29 @@ function restore(root, files) {
   }
 }
 
-function snapshot(root, prefix = "") {
-  const files = {};
-  for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
-    const path = prefix + entry.name;
-    if (entry.isDirectory()) Object.assign(files, snapshot(root, path + "/"));
-    else {
-      assert(entry.isFile(), `Unexpected file type: ${path}`);
-      files[path] = fileState(join(root, path));
+function snapshot(root, read = fileState) {
+  const files = new Map();
+  const directories = new Map();
+  function visit(prefix) {
+    const dir = join(root, prefix);
+    directories.set(prefix || ".", lstatSync(dir).mode & 0o7777);
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = prefix ? prefix + "/" + entry.name : entry.name;
+      if (entry.isDirectory()) visit(path);
+      else {
+        assert(entry.isFile(), `Unexpected file type: ${path}`);
+        files.set(path, read(join(root, path)));
+      }
     }
   }
-  return files;
+  visit("");
+  return { files: Object.fromEntries(files), directories };
+}
+
+function changedDirectories(before, after) {
+  const paths = new Set([...before.keys(), ...after.keys()]);
+  return Object.fromEntries([...paths].filter(path => before.get(path) !== after.get(path))
+    .map(path => [path, { before: before.get(path) ?? null, after: after.get(path) ?? null }]));
 }
 
 export function revision(files) {
@@ -71,7 +90,7 @@ function installedAt(ref, dir) {
 }
 
 export function versions(name, base = process.env.SKILLS_BASE_SHA) {
-  const candidate = { name, ...revision(snapshot(join("skills", name))) };
+  const candidate = { name, ...revision(snapshot(join("skills", name), sourceFile).files) };
   const start = historyBase(base);
   // --follow handles committed moves. The explicit chain also handles
   // uncommitted renames and rewrites that Git cannot detect as moves.
@@ -94,7 +113,7 @@ export function versions(name, base = process.env.SKILLS_BASE_SHA) {
 }
 
 export function inputs(name, item) {
-  return Object.fromEntries(item.files.map(file => [file, fileState(join("evals/fixtures", name, file))]));
+  return Object.fromEntries(item.files.map(file => [file, sourceFile(join("evals/fixtures", name, file))]));
 }
 
 export function trialKey(item, files, version) {
@@ -148,7 +167,9 @@ Answer the user with your findings, changes, and verification evidence.
 
 ${item.prompt}`;
     const original = outsideTask(root);
-    const { answer, commands, metrics, sessionId, firstCommandIsolated } = await execute(sessionDir, prompt, "workspace-write");
+    const { directories } = snapshot(cwd);
+    const { answer, commands, metrics, sessionId, firstCommandIsolated, mcpSkillAccess } =
+      await execute(sessionDir, prompt, "workspace-write");
     const current = outsideTask(root);
     const outside = [...new Set([...original.keys(), ...current.keys()])]
       .filter(path => original.get(path) !== current.get(path)).sort();
@@ -161,12 +182,13 @@ ${item.prompt}`;
           !readSkill([commands[0]], version.name, join(root, "skill", version.name))) {
         violation = "Missing observed skill read";
       }
-      if (reads.length > 1 || reads.some(c => !c.command.includes("skill/" + version.name + "/SKILL.md"))) {
+      if (mcpSkillAccess || reads.length > 1 || reads.some(c => !c.command.includes("skill/" + version.name + "/SKILL.md"))) {
         violation = "Unexpected skill command";
       }
-    } else if (reads.length) violation = "Control run consulted a skill";
+    } else if (mcpSkillAccess || reads.length) violation = "Control run consulted a skill";
     assert(lstatSync(cwd).isDirectory(), "Task workspace was removed or replaced");
-    const after = snapshot(cwd);
+    const { files: after, directories: currentDirectories } = snapshot(cwd);
+    const directoryChanges = changedDirectories(directories, currentDirectories);
     const changes = {};
     const modeChanges = {};
     for (const path of new Set([...Object.keys(files), ...Object.keys(after)])) {
@@ -175,7 +197,7 @@ ${item.prompt}`;
       if (from?.data !== to?.data || from?.mode !== to?.mode) changes[path] = to?.data ?? null;
       if (from && to && from.mode !== to.mode) modeChanges[path] = to.mode;
     }
-    return { key, sessionId, metrics, changes, modeChanges, outside, indexChanged: !before.equals(index()),
+    return { key, sessionId, metrics, changes, modeChanges, directoryChanges, outside, indexChanged: !before.equals(index()),
       skillReadFirst: !!version && !violation, ...(violation && { violation }),
       answer: answer.replaceAll(cwd, ".").replaceAll(root, "<workspace>") };
   });

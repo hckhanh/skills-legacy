@@ -38,10 +38,15 @@ export function transcript(output) {
   const answer = completed.findLast(item => item.type === "agent_message")?.text;
   assert(answer?.trim(), "Codex did not return an answer");
   const commands = completed.filter(item => item.type === "command_execution");
+  // Include started and failed probes. Keep tool arguments and results out
+  // of the saved evidence, just as we do for command text.
+  const mcpSkillAccess = events.some(({ item }) => item?.type === "mcp_tool_call" &&
+    (/(?:^|[_.-])skills?(?:[_.-]|$)/i.test(item.server + "." + item.tool) ||
+      /(?:\bSKILL\.md\b|(?:^|[\\/"'])skills?(?:[\\/"']|$))/i.test(JSON.stringify(item.arguments))));
   // Completion order alone hides work started before or during the skill read.
   const first = commands[0];
   const firstCommandIsolated = !!first && events.slice(0, events.findIndex(e => e.item === first))
-    .every(({ item }) => item?.type !== "file_change" &&
+    .every(({ item }) => item?.type !== "file_change" && item?.type !== "mcp_tool_call" &&
       (item?.type !== "command_execution" || item.id === first.id));
   const { input_tokens: input, output_tokens: generated, cached_input_tokens: cached } = turn.usage;
   const threads = events.filter(e => e.type === "thread.started");
@@ -49,7 +54,7 @@ export function transcript(output) {
     "Expected a single Codex session");
   // Detect accidental reuse without publishing the client's thread identifier.
   const sessionId = createHash("sha256").update(threads[0].thread_id).digest("hex");
-  return { answer, commands, firstCommandIsolated, sessionId,
+  return { answer, commands, firstCommandIsolated, mcpSkillAccess, sessionId,
     metrics: { input, output: generated, cached, commands: commands.length } };
 }
 
@@ -96,13 +101,13 @@ Otherwise reply NONE without reading any skill.
 ${catalog.map(s => s.name + ": " + s.description).join("\n")}
 
 Request: ${query}`;
-    const { answer, commands, metrics, sessionId } = await execute(cwd, prompt, "read-only");
+    const { answer, commands, metrics, sessionId, mcpSkillAccess } = await execute(cwd, prompt, "read-only");
     const reads = catalog.filter(s => readSkill(commands, s.name, join(cwd, ".agents/skills", s.name)));
     const selection = answer.trim().replace(/^`|`$/g, "");
     const consulted = commands.filter(c => c.command.includes("SKILL.md"));
-    const valid = selection === "NONE" ? !consulted.length :
+    const valid = !mcpSkillAccess && (selection === "NONE" ? !consulted.length :
       reads.length === 1 && reads[0].name === selection &&
-      consulted.every(c => c.command.includes(`${selection}/SKILL.md`));
+      consulted.every(c => c.command.includes(`${selection}/SKILL.md`)));
     const violation = selection === "NONE" ? "Skill read despite NONE" : "Selection did not match the observed skill read";
     return { selection, metrics, sessionId, ...(!valid && { violation }) };
   });

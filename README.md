@@ -72,7 +72,7 @@ Use a signed-in Codex CLI with a consistent model and settings. Review the skill
 Omit the skill name to benchmark the entire collection. A change to any skill name or description changes the catalog for every routing check. A full benchmark consumes model usage. The current suite requires 141 completed sessions across 20 queries and nine tasks. When sharing a rate limit, set `SKILLS_BENCHMARK_CONCURRENCY=3` to cap simultaneous clients. This leaves the number of sessions and the pass criteria unchanged.
 
 - **Selection** runs each query in three fresh read-only sessions. Codex sees the catalog without expected labels. The runner verifies that the selected skill was actually read. Other globally installed skills can affect everyday routing.
-- **Behavior** runs each case three times without a skill, three times with the previous version and three times with the candidate. Each session starts with fresh inputs and no grading criteria. When a skill is supplied, its full contents must be read in a single standalone command before any project inspection or edit. The runner checks file contents and permissions, the Git index and the workspace outside the task directory. An allowed content edit does not authorize a permission change.
+- **Behavior** runs each case three times without a skill, three times with the previous version and three times with the candidate. Each session starts with fresh inputs and no grading criteria. When a skill is supplied, its full contents must be read in a single standalone command before any project inspection or edit. An MCP call before that command finishes invalidates the run. MCP probes for skills also invalidate control and routing runs. The runner checks file contents, file and directory permissions, the Git index and the workspace outside the task directory. An allowed content edit does not authorize a permission change.
 - **Review** compares completion, correctness, consistency, scope violations and usage. Inspect the answers and diffs for accuracy. Token counts and elapsed time help identify overhead. They have no arbitrary blocking limits.
 
 Include both generated files with the change. CI requires three distinct sessions for every query and task condition. Every selection and every candidate assertion must pass each time. Failures in the controls remain visible. CI recomputes the report from local evidence without a Codex login. It can detect reused session identifiers but cannot authenticate a local session or judge the quality of an explanation.
@@ -81,7 +81,7 @@ Include both generated files with the change. CI requires three distinct session
 
 Use a complete checkout with an up-to-date `origin/main`. On a topic branch, the benchmark starts at the common ancestor with `origin/main` (or local `main`). On `main` or without a main branch, it starts at `HEAD`. To match a particular PR base, set `SKILLS_BASE_SHA` to its full commit ID for both commands. CI supplies the PR base or the commit before the push.
 
-The previous version is the latest distinct installed skill on that history. This keeps intermediate PR commits out of the comparison across a squash merge. Changes to bundled scripts, references, file modes and agent metadata count. Eval-only changes do not. For a first release, save an earlier working draft in `evals/baselines/<name>.md`. Both drafts use the same supporting files.
+The previous version is the latest distinct installed skill on that history. This keeps intermediate PR commits out of the comparison across a squash merge. Changes to bundled scripts, references, executable bits and agent metadata count. Eval-only changes do not. The runner restores skill files and fixtures with Git's standard permissions (`0644` or `0755`) so the checkout's umask does not change the comparison. It tracks all permission bits during the task. For a first release, save an earlier working draft in `evals/baselines/<name>.md`. Both drafts use the same supporting files.
 
 ### Resume an interrupted benchmark
 
@@ -95,7 +95,7 @@ Resume keeps every completed answer, including incorrect ones. A completed turn 
 
 ## Test the grader
 
-Every skill needs a JSON array of [negative examples](evals/graders/upgrade-dependencies.negative.json) in `evals/graders/<name>.negative.json`. Include at least one per behavioral case. Use the case `id`, the one-based `assertion` that should fail, and a replacement `answer`, `changes` map, `outside` path list or `indexChanged` flag. The checker applies those fields to a copy of the first passing candidate run. An unrelated failure or a scope violation alone cannot satisfy the test.
+Every skill needs a JSON array of [negative examples](evals/graders/upgrade-dependencies.negative.json) in `evals/graders/<name>.negative.json`. Include at least one per behavioral case. Use the case `id`, the one-based `assertion` that should fail, and a replacement `answer`, `changes` map, `directoryChanges` map, `outside` path list or `indexChanged` flag. The checker applies those fields to a copy of the first passing candidate run. An unrelated failure or a scope violation alone cannot satisfy the test.
 
 Pair plausible answers with contradictory ones. A passing syntax check says nothing about a failed consumer test. Check that the grader accepts a reproduced failure followed by a successful fix and rejects a failed final run.
 

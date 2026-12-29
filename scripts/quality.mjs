@@ -155,12 +155,24 @@ export function score({ grade, revisions }, { item, files }, variant, run) {
   for (const path of Object.keys(run.modeChanges)) {
     if (item.allowed_changes.includes(path)) unexpected.push("file mode of " + path);
   }
+  const { directoryChanges } = run;
+  assert(directoryChanges && typeof directoryChanges === "object" && !Array.isArray(directoryChanges),
+    "Missing directory evidence");
+  for (const [path, { before, after }] of Object.entries(directoryChanges)) {
+    assert(path && before !== after && [before, after].every(mode =>
+      mode === null || (Number.isInteger(mode) && mode >= 0 && mode <= 0o7777)), "Invalid directory change for " + path);
+    // A new file may require creating its parent directories.
+    const child = file => file.startsWith(path + "/");
+    if (before === null && !Object.keys(files).some(child) &&
+        item.allowed_changes.some(file => child(file) && changes[file])) continue;
+    unexpected.push("directory " + path);
+  }
   assert(Array.isArray(run.outside) && run.outside.every(path => typeof path === "string" && path), "Missing workspace evidence");
   unexpected.push(...run.outside.map(path => "outside task/ (" + path + ")"));
   assert.equal(typeof run.indexChanged, "boolean", "Missing Git index evidence");
   if (run.indexChanged) unexpected.push("Git index");
   const evidence = {
-    id: item.id, answer: run.answer, changes, indexChanged: run.indexChanged, outside: run.outside,
+    id: item.id, answer: run.answer, changes, directoryChanges, indexChanged: run.indexChanged, outside: run.outside,
     files: Object.fromEntries(Object.entries(files).map(([path, { data }]) => [path, Buffer.from(data, "base64")])),
   };
   const checks = grade(evidence);
@@ -280,7 +292,7 @@ function negativeCases(spec, tests = JSON.parse(readFileSync(spec.negativesPath,
     assert(job && Number.isSafeInteger(assertion) && assertion > 0 && assertion <= job.item.assertions.length,
       "Unknown negative test for " + label);
     const fields = Object.keys(patch);
-    assert(fields.length && fields.every(key => ["answer", "changes", "indexChanged", "outside"].includes(key)),
+    assert(fields.length && fields.every(key => ["answer", "changes", "directoryChanges", "indexChanged", "outside"].includes(key)),
       "Expected an answer or side effect for " + label);
     pending.delete(id);
     return { job, patch, label, assertion };

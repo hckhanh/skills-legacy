@@ -89,7 +89,7 @@ function example() {
     row[variant] = attempts.map(n => ({
       key: trialKey(item, {}, revisions[variant]), metrics: { ...metrics, input: variant === "candidate" ? 120 : 100 },
       answer: variant === "without" && n === 2 ? "missing" : "owners",
-      changes: {}, modeChanges: {}, outside: [], indexChanged: false, sessionId: digest(variant, n),
+      changes: {}, modeChanges: {}, directoryChanges: {}, outside: [], indexChanged: false, sessionId: digest(variant, n),
       skillReadFirst: variant !== "without",
     }));
   }

@@ -53,7 +53,7 @@ export function render(spec, summary) {
           rate(passes.filter(p => p === repeats).length, spec.jobs.length),
           passes.filter(p => p > 0 && p < repeats).length, stats.violations];
       })),
-    "A task passes only if every assertion passes and all changes are in scope. A scope violation counts once per run with unexpected file or staging changes.",
+    "A task passes only if every assertion passes and all changes are in scope. Each run with unexpected file, directory, permission or staging changes counts as one scope violation.",
     "## Candidate change against each control",
     table(["Control", "Task pass rate", "Assertions passed", "Total tokens", "Session time"],
       ["without", "previous"].map(v => [labels[v], ...comparison(candidate, summary[v], count)])),

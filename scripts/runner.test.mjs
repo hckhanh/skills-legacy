@@ -29,6 +29,8 @@ test("a single complete skill read must finish before project inspection or edit
   const files = { "SKILL.md": { data: Buffer.from("Instructions").toString("base64"), mode: 0o644 } };
   const version = { name: "example", key: "example", files };
   const inspect = { id: "two", type: "command_execution", command: "cat task/report.mjs" };
+  const tool = { id: "three", type: "mcp_tool_call", server: "filesystem", tool: "read_text_file",
+    arguments: { path: "/tmp/skill-run-example/project/task/report.mjs" }, status: "completed" };
   const start = item => ({ type: "item.started", item });
   const end = item => ({ type: "item.completed", item });
   const run = events => trial(item, {}, version, async cwd => {
@@ -45,6 +47,10 @@ test("a single complete skill read must finish before project inspection or edit
     cat => [end({ type: "file_change" }), end(cat)],
     cat => [start(inspect), start(cat), end(cat), end(inspect)],
     cat => [start(cat), start(inspect), end(cat), end(inspect)],
+    cat => [end(tool), end(cat)],
+    cat => [start(tool), start(cat), end(cat), end(tool)],
+    cat => [start(cat), start(tool), end(cat), end(tool)],
+    cat => [end(cat), end({ ...tool, arguments: { path: "../skill/example/SKILL.md" } })],
     cat => [end({ ...cat, command: "true && " + cat.command })],
     cat => [end({ ...cat, command: cat.command + "; true" })],
     cat => [end({ ...cat, exit_code: 1 }), end(cat)],
@@ -57,9 +63,33 @@ test("a single complete skill read must finish before project inspection or edit
   }
   const clean = await run(cat => {
     const wrapped = { ...cat, command: "/bin/zsh -lc '" + cat.command + "'" };
-    return [start(wrapped), end(wrapped), start(inspect), end(inspect)];
+    return [start(wrapped), end(wrapped), start(inspect), end(inspect), start(tool), end(tool)];
   });
   assert(clean.skillReadFirst && !clean.violation);
+});
+
+test("MCP skill probes invalidate the no-skill control and routing without exposing tool data", async () => {
+  const item = { id: 1, prompt: "Inspect this project", staged_files: [] };
+  for (const call of [
+    { tool: "read_text_file", arguments: { path: "../skill/example/SKILL.md" } },
+    { tool: "read_multiple_files", arguments: { paths: ["task/input", ".agents/skills/example/SKILL.md"] } },
+    { tool: "list_directory", arguments: { path: ".agents/skills" } },
+    { tool: "get_skill", arguments: { name: "example" } },
+  ]) {
+    const execute = async () => transcript([
+      { type: "thread.started", thread_id: "control" },
+      { type: "item.started", item: { type: "mcp_tool_call", server: "filesystem", id: "read", ...call } },
+      { type: "item.completed", item: { type: "mcp_tool_call", server: "filesystem", id: "read",
+        ...call, status: "failed", error: { message: "private diagnostic" } } },
+      { type: "item.completed", item: { type: "agent_message", text: "NONE" } },
+      { type: "turn.completed", usage: { input_tokens: 10, cached_input_tokens: 0, output_tokens: 1 } },
+    ].map(e => JSON.stringify(e)).join("\n"));
+    const control = await trial(item, {}, undefined, execute);
+    assert.equal(control.violation, "Control run consulted a skill");
+    const routeRun = await route(catalog(), item.prompt, execute);
+    assert.equal(routeRun.violation, "Skill read despite NONE");
+    assert.doesNotMatch(JSON.stringify([control, routeRun]), /private diagnostic|filesystem|example/);
+  }
 });
 
 test("only an incomplete turn is a resumable failure", () => {
@@ -118,7 +148,54 @@ test("scope covers siblings, hidden paths, staged files and changes to the suppl
   });
   assert.deepEqual(clean.outside, []);
   assert.deepEqual(clean.changes, {});
+  assert.deepEqual(clean.directoryChanges, {});
   assert(!clean.indexChanged && !clean.violation);
+});
+
+test("scope includes the task root, nested directory modes and empty directories", async () => {
+  const files = { "vendor/lib/api": { data: "Cg==", mode: 0o644 } };
+  const item = { id: 3, prompt: "Review", staged_files: [], allowed_changes: [], assertions: ["Read only"] };
+  const expected = {};
+  const run = record(await trial(item, files, undefined, async cwd => {
+    for (const path of [".", "vendor", "vendor/lib"]) {
+      const dir = join(cwd, "task", path);
+      const before = statSync(dir).mode & 0o7777;
+      const after = before ^ 0o040;
+      chmodSync(dir, after);
+      expected[path] = { before, after };
+    }
+    const extra = join(cwd, "task/.extra");
+    mkdirSync(extra);
+    expected[".extra"] = { before: null, after: statSync(extra).mode & 0o7777 };
+    return { ...result, metrics: { input: 1, output: 1, cached: 0, ms: 1, commands: 1 } };
+  }));
+  assert.deepEqual(run.changes, {});
+  assert.deepEqual(run.directoryChanges, expected);
+  const spec = { revisions: {}, grade: ({ directoryChanges }) => [!Object.keys(directoryChanges).length] };
+  const scored = patch => score(spec, { item, files }, "without", { ...run, ...patch });
+  const resultWithChanges = scored({});
+  assert(!resultWithChanges.ok);
+  assert.deepEqual(resultWithChanges.failures, ["Read only"]);
+  assert.deepEqual(resultWithChanges.unexpected.sort(), Object.keys(expected).map(s => "directory " + s).sort());
+  assert.throws(() => scored({ directoryChanges: undefined }), /Missing directory evidence/);
+  for (const after of [0o755, 0o10000, -1, undefined]) {
+    assert.throws(() => scored({ directoryChanges: { vendor: { before: 0o755, after } } }), /Invalid directory change/);
+  }
+});
+
+test("only the parent of an explicitly allowed new file may be created", async () => {
+  const item = { id: 1, prompt: "Write a report", staged_files: [], allowed_changes: ["out/report"], assertions: ["Report"] };
+  const run = record(await trial(item, {}, undefined, async cwd => {
+    mkdirSync(join(cwd, "task/out"));
+    writeFileSync(join(cwd, "task/out/report"), "done");
+    return { ...result, metrics: { input: 1, output: 1, cached: 0, ms: 1, commands: 1 } };
+  }));
+  const spec = { revisions: {}, grade: ({ changes }) => [changes["out/report"].toString() === "done"] };
+  const check = () => score(spec, { item, files: {} }, "without", run);
+  assert.equal(run.directoryChanges.out.before, null);
+  assert(check().ok);
+  run.directoryChanges.other = run.directoryChanges.out;
+  assert.deepEqual(check().unexpected, ["directory other"]);
 });
 
 function repository(t) {
@@ -195,6 +272,12 @@ test("preserve executable files in both revisions and catch permission-only work
   assert.notEqual(plain.key, executable.key);
   const ref = save(helper, "echo report");
   assert.match(git("ls-tree", ref, "--", helper), /^100755/);
+  // The same checkout under umask 077 must still skip its own revision.
+  chmodSync(helper, 0o700);
+  chmodSync("skills/example/SKILL.md", 0o600);
+  const restricted = versions("example", ref);
+  assert.deepEqual(restricted.candidate, executable);
+  assert.equal(restricted.previous.ref, base);
   save("skills/example/SKILL.md", "Updated instructions");
   const { previous, candidate } = versions("example", ref);
   assert.equal(previous.key, executable.key);
@@ -205,8 +288,14 @@ test("preserve executable files in both revisions and catch permission-only work
   writeFileSync(fixture, "original");
   chmodSync(fixture, 0o644);
   const regular = inputs("example", item);
+  for (const mode of [0o600, 0o640, 0o664]) {
+    chmodSync(fixture, mode);
+    assert.deepEqual(inputs("example", item), regular);
+  }
   chmodSync(fixture, 0o755);
   const files = inputs("example", item);
+  chmodSync(fixture, 0o700);
+  assert.deepEqual(inputs("example", item), files);
   process.chdir(root);
   assert.notEqual(trialKey(item, files, candidate), trialKey(item, regular, candidate));
   for (const version of [previous, candidate]) {
