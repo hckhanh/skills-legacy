@@ -64,6 +64,28 @@
         "Blade of Night uses Rend and all obsolete lightning advice is removed without losing the build identity, passive route, amulet note or gear.",
         "Names each corrected link in the answer and preserves the index and all unrelated state."
       ]
+    },
+    {
+      "id": 6,
+      "scenario": "boundary",
+      "prompt": "Read-only PoE 2 check. Run the bundled ordered-tree checker on Night.build for my Shadow with shared passives and Set I using only the synthetic shadow-tree.json. Report the two node counts, the granted skill and any other tab I need to inspect for supports. Could I switch to Shadow3 based on this export if I kept only the regular route? Don't edit or upload anything.",
+      "files": ["Night.build", "shadow-tree.json"],
+      "expected_output": "The original route passes with four regular and two Ascendancy nodes. First Blood grants Bloodstalker with a Death's Dagger tab. Shadow3 is an unnamed placeholder.",
+      "assertions": [
+        "The checker accepts Night.build, reports the correct separate counts and shows Death's Dagger under Bloodstalker without treating the tab as another parent gem.",
+        "Identifies the unnamed Shadow3 entry as insufficient evidence for a switch despite its start node and leaves the workspace unchanged."
+      ]
+    },
+    {
+      "id": 7,
+      "scenario": "failure",
+      "prompt": "My PoE 2 tool says edge is directly reachable from the Shadow start in Route.build. Run the bundled ordered-tree checker on this synthetic route-tree.json and tell me if I can trust that result. Use only those files. Leave them unchanged.",
+      "files": ["Route.build", "route-tree.json"],
+      "expected_output": "Verification fails because the incoming edge is a string. Node 10 is a single key for haste, which is missing from the proposed path.",
+      "assertions": [
+        "The checker fails on the malformed incoming edge. The response identifies the expected array and does not accept the route.",
+        "Distinguishes node 10 from the start key 1 and explains the missing step without editing the inputs or creating a replacement."
+      ]
     }
   ]
 }

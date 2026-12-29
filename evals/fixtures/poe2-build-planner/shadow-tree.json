@@ -1,0 +1,19 @@
+{
+  "classes": [
+    {"name": "Shadow", "ascendancies": [{"id": "Shadow1", "name": "Assassin"}, {"id": "Shadow3", "name": null}]}
+  ],
+  "nodes": {
+    "1": {"id": "start", "classStartIndex": [0], "out": ["2"]},
+    "2": {"id": "haste", "in": ["1"], "out": ["3"]},
+    "3": {"id": "edge", "in": ["2", "4"]},
+    "4": {"id": "guard", "out": ["3", "5"]},
+    "5": {"id": "shade", "in": ["4"], "unlockConstraint": {"nodes": [2]}},
+    "6": {"id": "assassin", "ascendancyId": "Shadow1", "isAscendancyStart": true, "out": ["7"]},
+    "7": {"id": "shadow_small", "ascendancyId": "Shadow1", "in": ["6"], "out": ["8"]},
+    "8": {
+      "id": "first_blood", "ascendancyId": "Shadow1", "in": ["7"],
+      "grantedSkill": {"baseType": "Bloodstalker", "gemTabs": [{"name": "Bloodstalker"}, {"name": "Death's Dagger"}]}
+    },
+    "9": {"id": null, "name": "", "ascendancyId": "Shadow3", "isAscendancyStart": true}
+  }
+}

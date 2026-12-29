@@ -1,0 +1,8 @@
+{
+  "classes": [{"name": "Shadow"}],
+  "nodes": {
+    "1": {"id": "start", "classStartIndex": [0], "out": ["10"]},
+    "10": {"id": "haste", "in": ["1"], "out": ["2"]},
+    "2": {"id": "edge", "in": "10"}
+  }
+}

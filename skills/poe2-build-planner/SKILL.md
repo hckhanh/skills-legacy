@@ -24,7 +24,7 @@ Write one UTF-8 JSON object named `*.build`. Use `name` and the relevant optiona
 
 | Field | What to export |
 | --- | --- |
-| `ascendancy` | Internal ID under the matching class. |
+| `ascendancy` | Internal ID of a named Ascendancy under the matching class. Skip unnamed placeholders even if the export has a start node for them. |
 | `passives` | PassiveSkills string IDs from node `id`. Numeric graph keys serve only for traversal. Use the positioned node and explain attribute or variant choices in its note. |
 | `skills` | BaseItemTypes IDs for each parent. Put its links in `support_skills` using the support BaseItemTypes IDs. Resolve the exact form and tier by game ID, preserving even `Gem/` versus `Gems/`. A granted effect ID, display name or guessed slug cannot substitute. |
 | `inventory_slots` | Objects with Inventories `inventory_id` and applicable `slot_x` and `slot_y` coordinates. Check repeated positions such as flasks and charms. |
@@ -51,7 +51,9 @@ python3 scripts/check_build.py /path/to/character.build
 python3 scripts/check_build.py /path/to/character.build --set-one --tree /path/to/data.json --character Shadow
 ```
 
-The first command checks v1 structure and ranges. Add `--set-one` for shared passives and no swap slots. Use `--tree` and `--character` together only for a single ordered shared route without level filters. It checks IDs and incremental connections and lists node grants. Validate special paths, separate weapon sets and filtered trees per active view against the export. If Python or the helper is unavailable, perform the same checks with a local JSON parser. The checker cannot certify point costs, gem compatibility, inventory IDs or client behaviour.
+The first command checks v1 structure and explicit ranges. A scalar `level_interval` needs client verification. The checker warns and leaves comparisons involving it unresolved. Add `--set-one` for shared passives and no swap slots.
+
+Use `--tree` and `--character` together only for a single ordered shared route without level filters. This checks IDs and incremental connections and lists node grants with their other named tabs. Inspect each tab for support interactions before deciding which links belong on the parent. A tab name alone cannot identify a separate gem. Validate special paths, separate weapon sets and filtered trees per active view against the export. If Python or the helper is unavailable, perform the same checks with a local JSON parser. The checker cannot certify point costs, gem compatibility, inventory IDs or client behaviour.
 
 If an essential ID, prerequisite or source is missing, name the gap and evidence needed. Preserve the last working file and withhold unverified replacements from upload. Return the artifact, changed choices, regular and Ascendancy totals, verification and unresolved limits as appropriate. Respect requested output formats.
 

@@ -19,6 +19,13 @@ def unique_fields(pairs):
     return result
 
 
+def read_json(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from error
+
+
 def uint(x):
     return type(x) is int and x >= 0
 
@@ -32,10 +39,14 @@ def fields(obj, path, strings, other):
             require(key in other, f"{path}.{key}: unknown v1 field")
 
 
-def entries(obj, key, path):
+def array(obj, key, path):
     items = obj.get(key, [])
     require(isinstance(items, list), f"{path}.{key}: expected array")
-    for i, item in enumerate(items):
+    return items
+
+
+def entries(obj, key, path):
+    for i, item in enumerate(array(obj, key, path)):
         if isinstance(item, str) and key != "inventory_slots":
             item = {"id": item}
         yield item, f"{path}.{key}[{i}]"
@@ -95,18 +106,28 @@ def shape(build, shared):
 def ordered_tree(build, data, character):
     """Check ordinary shared paths, with separate implicit class and Ascendancy starts."""
     asc = build.get("ascendancy")
-    matches = [i for i, c in enumerate(data["classes"]) if c["name"] == character]
+    classes = array(data, "classes", "tree")
+    matches = [i for i, c in enumerate(classes) if c["name"] == character]
     require(len(matches) == 1, f"unknown or ambiguous class {character}")
     index = matches[0]
     if asc is not None:
-        require(asc in [a["id"] for a in data["classes"][index]["ascendancies"]],
-                f"{asc} does not belong to {character}")
+        choices = array(classes[index], "ascendancies", character)
+        selected = [a for a in choices if a["id"] == asc]
+        require(len(selected) == 1, f"{asc} does not belong uniquely to {character}")
+        name = selected[0].get("name")
+        require(isinstance(name, str) and name.strip(),
+                f"{asc} is an unnamed Ascendancy placeholder")
     nodes = data["nodes"]
     ids = {}
+    starts = set()
     for key, node in nodes.items():
         if node.get("id"):
             ids.setdefault(node["id"], []).append(key)
-    starts = {k for k, n in nodes.items() if index in n.get("classStartIndex", [])}
+        if "classStartIndex" in node:
+            indices = array(node, "classStartIndex", key)
+            require(all(map(uint, indices)), f"{key}: invalid class start indices")
+            if index in indices:
+                starts.add(key)
     require(len(starts) == 1, "missing or ambiguous class start")
     if asc is not None:
         roots = {k for k, n in nodes.items() if n.get("isAscendancyStart") and n.get("ascendancyId") == asc}
@@ -124,20 +145,29 @@ def ordered_tree(build, data, character):
         node = nodes[key]
         require(key not in seen, f"{path}: duplicate or implicit start {label}")
         require(not any(node.get(flag) for flag in ("classStartIndex", "isAscendancyStart",
-                "isMastery", "isFree", "isMultipleChoiceVariant", "isBlighted")),
+                "isMastery", "isFree", "isMultipleChoice", "isMultipleChoiceOption",
+                "isMultipleChoiceVariant", "isBlighted")),
                 f"{path}: special node {label} requires separate review")
         owner = node.get("ascendancyId")
         require(owner is None or owner == asc, f"{path}: wrong Ascendancy for {label}")
-        neighbours = set(node.get("in", [])) | set(node.get("out", []))
-        require(any(nodes[k].get("ascendancyId") == owner for k in neighbours & seen),
+        neighbours = array(node, "in", label) + array(node, "out", label)
+        require(all(isinstance(k, str) and k in nodes for k in neighbours),
+                f"{path}: invalid connection for {label}")
+        require(any(k in seen and nodes[k].get("ascendancyId") == owner for k in neighbours),
                 f"{path}: no earlier connection for {label}")
         lock = node.get("unlockConstraint", {})
-        require(lock.get("ascendancy", asc) == asc and all(str(k) in seen for k in lock.get("nodes", [])),
+        prerequisites = array(lock, "nodes", f"{label}.unlockConstraint")
+        require(lock.get("ascendancy", asc) == asc and all(str(k) in seen for k in prerequisites),
                 f"{path}: check unlock prerequisites for {label}")
         seen.add(key)
         counts[owner is not None] += 1
         if node.get("grantedSkill"):
-            grants.append(f"{label} -> {node['grantedSkill']['baseType']}")
+            grant = node["grantedSkill"]
+            base = grant["baseType"]
+            tabs = [(tab.get("name") or "").strip() for tab in array(grant, "gemTabs", label)]
+            other = [name for name in tabs if name and name != base]
+            detail = f" (other tabs: {', '.join(other)})" if other else ""
+            grants.append(f"{label} -> {base}{detail}")
     print(f"Ordered tree: {counts[0]} regular, {counts[1]} Ascendancy nodes")
     for grant in grants:
         print(f"Review granted skill and supports: {grant}")
@@ -153,13 +183,13 @@ def main():
     if bool(args.tree) != bool(args.character):
         parser.error("supply --tree and --character together")
     try:
-        build = json.loads(args.build.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+        build = read_json(args.build)
         shape(build, args.set_one)
         if args.tree:
-            ordered_tree(build, json.loads(args.tree.read_text(encoding="utf-8")), args.character)
+            ordered_tree(build, read_json(args.tree), args.character)
         print("Build Planner v1 structure checked. Point budgets, gems, gear IDs and gameplay need separate checks.")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        sys.exit(f"Cannot verify {args.build}: {error}")
+        sys.exit(f"Cannot verify build: {error}")
 
 
 if __name__ == "__main__":
