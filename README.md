@@ -68,9 +68,11 @@ node scripts/evals.mjs upgrade-dependencies 1
 
 The helper prints the prompt and paths to a temporary project and skill. It copies only the selected inputs, stages any files listed in `staged_files` and keeps the expected answer and assertions out of the workspace.
 
-Give the printed instructions to a fresh agent session. Compare its answer, command results and file changes with the case's `expected_output`, `assertions` and `allowed_changes`.
+Run the helper twice with the same case ID. Give the first set of printed instructions to a fresh agent session and keep the second project untouched as the original fixture. The [shared fixture directory](evals/fixtures/upgrade-dependencies) includes files for other cases.
 
-For case 1, run `npm test` in the temporary project and compare it with the [original fixture](evals/fixtures/upgrade-dependencies). The [receipt project in case 6](evals/fixtures/cases/upgrade-dependencies/6) starts with a failing `node --test` and requires a compatibility fix. Both projects use local packages.
+After the session, compare the project files and any staged content with the untouched copy. Check the agent's answer, command results and file changes against the case's `expected_output`, `assertions` and `allowed_changes`.
+
+For case 1, run `npm test` in the agent's project. The [receipt project in case 6](evals/fixtures/cases/upgrade-dependencies/6) starts with a failing `node --test` and requires a compatibility fix. Both projects use local packages.
 
 ## License
 
