@@ -1,0 +1,11 @@
+{
+  "name": "label-report",
+  "private": true,
+  "imports": {
+    "#rowkit": "./vendor/rowkit-1.0.0.mjs",
+    "#tagset": "./vendor/tagset-1.4.0.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

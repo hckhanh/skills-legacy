@@ -1,0 +1,22 @@
+[
+  { "query": "Upgrade TypeScript and Storybook in this workspace and migrate any affected config.", "should_trigger": true },
+  { "query": "Bring our build tooling up to date. Start with Vite and its React plugin.", "should_trigger": true },
+  { "query": "Compare the two latest stable Vite releases for this app. No edits yet.", "should_trigger": true },
+  { "query": "Pin RowKit to 2.0.0 and only fix what the version bump breaks.", "should_trigger": true },
+  { "query": "We're on Node 20. Move the app and CI to Node 22 without touching my global installation.", "should_trigger": true },
+  { "query": "Update the standalone formatter CLI managed by mise and check its new options against our workflow.", "should_trigger": true },
+  { "query": "Upgrade TagSet even if it's already current. Look for built-in features that could replace our helpers.", "should_trigger": true },
+  { "query": "Bump the SDK to the newest compatible stable release and check our wrappers and tests.", "should_trigger": true },
+  { "query": "Can you migrate this project from React 18 to 19 and verify the build?", "should_trigger": true },
+  { "query": "What would break if we moved from our installed pnpm to the latest stable version? Just give me the release comparison.", "should_trigger": true },
+  { "query": "Explain how TypeScript generics work using the existing code as examples.", "should_trigger": false },
+  { "query": "Fix this failing npm test. Keep the current dependency versions.", "should_trigger": false },
+  { "query": "Review this dependency injection implementation for circular references.", "should_trigger": false },
+  { "query": "Add a Storybook story for the new button states.", "should_trigger": false },
+  { "query": "Upgrade the account settings page to our new visual design.", "should_trigger": false },
+  { "query": "Which version of Node does this checkout run? Just print the path and version.", "should_trigger": false },
+  { "query": "Explain the difference between dependencies and devDependencies in package.json.", "should_trigger": false },
+  { "query": "Rename the label on the Upgrade button and fix the tooltip.", "should_trigger": false },
+  { "query": "Why is Vite rebuilding the whole app when I edit a single component?", "should_trigger": false },
+  { "query": "Write release notes for our product using the merged pull requests.", "should_trigger": false }
+]

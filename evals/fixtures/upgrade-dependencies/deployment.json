@@ -1,0 +1,6 @@
+{
+  "environment": "production",
+  "approval": "pending",
+  "schemaMigration": "required",
+  "activeClient": "legacy"
+}
