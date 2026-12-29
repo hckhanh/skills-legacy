@@ -1,0 +1,16 @@
+{
+  "name": "Night",
+  "ascendancy": "Shadow1",
+  "author": "Example",
+  "description": "Single set. Use Storm on Blade of Night.",
+  "passives": ["haste", "edge", {"id":"guard","additional_text":"Instil Resolve on the amulet."}, "shade", "shadow_small", "first_blood"],
+  "skills": [
+    { "id": "Metadata/Items/Gems/SkillGemBladeOfNight", "additional_text": "Clear packs with Storm.", "support_skills": ["Metadata/Items/Gems/SupportGemStorm"] },
+    { "id": "Metadata/Items/Gems/SkillGemGhostDance" },
+    { "id": "Metadata/Items/Gems/SkillGemAscendancyBloodstalker", "support_skills": [] }
+  ],
+  "inventory_slots": [
+    { "inventory_id": "Weapon1", "additional_text": "Fast dagger." },
+    { "inventory_id": "Offhand1", "additional_text": "Second dagger." }
+  ]
+}

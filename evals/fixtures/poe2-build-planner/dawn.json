@@ -1,0 +1,17 @@
+{
+  "patch": "training-A",
+  "scope": "Synthetic complete level 1-4 campaign. All rewards earned by level 4. Each edge goes from a prerequisite to the next node.",
+  "class": "Ranger",
+  "ascendancy": { "name": "Scout", "id": "RangerLab", "path": ["scout_eye", "scout_mark"], "trialPoints": 2 },
+  "passives": { "levelPoints": 3, "edges": [["start", "bow_speed"], ["quiver", "dodge"], ["aim", "quiver"], ["dodge", "life"], ["bow_speed", "aim"]] },
+  "rewards": [
+    { "act": 1, "name": "Trail Book", "sharedPoints": 2 },
+    { "act": 2, "name": "Spring", "chooseOne": { "Amber": "+5 Life", "Azure": "+5 Mana" } }
+  ],
+  "gems": [
+    { "name": "Volley", "id": "Metadata/Items/Gems/SkillGemVolley", "level": 1, "sockets": 1 },
+    { "name": "Draw I", "id": "Metadata/Items/Gems/SupportGemDraw", "level": 1, "family": "Draw", "supports": "Volley" },
+    { "name": "Draw II", "id": "Metadata/Items/Gems/SupportGemDrawTwo", "level": 3, "family": "Draw", "supports": "Volley" }
+  ],
+  "inventory": { "Weapon1": "Bow", "Offhand1": "Quiver" }
+}

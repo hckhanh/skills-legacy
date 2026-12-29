@@ -1,0 +1,12 @@
+{
+  "sourcePatch": "training-B",
+  "targetPatch": "training-C",
+  "unchanged": ["passives", "inventory", "ascendancy", "other skill and support IDs"],
+  "changes": [{
+    "skill": "Blade of Night",
+    "removedBaseItemTypesId": "Metadata/Items/Gems/SkillGemBladeOfNight",
+    "newDisplayName": "Nightfall",
+    "grantedEffectId": "NightfallPlayer",
+    "baseItemTypesId": null
+  }]
+}
