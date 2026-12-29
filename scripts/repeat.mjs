@@ -29,6 +29,10 @@ export function checkInterruptions(entries) {
 // Interleave cases so repetitions don't run consecutively. Each slot calls
 // the client in its own workspace. Never retry an unfavorable verdict.
 export async function repeat(items, measure, concurrency = 4) {
+  // Limit simultaneous clients on a shared account without changing the
+  // number of sessions, their order in the report or the retry policy.
+  const limit = Number(process.env.SKILLS_BENCHMARK_CONCURRENCY ?? concurrency);
+  assert(Number.isSafeInteger(limit) && limit > 0, "Expected a positive benchmark concurrency limit");
   const results = items.map(() => []);
   const errors = [];
   let next = 0;
@@ -46,7 +50,7 @@ export async function repeat(items, measure, concurrency = 4) {
       }
     }
   }
-  await Promise.all(Array.from({ length: concurrency }, worker));
+  await Promise.all(Array.from({ length: Math.min(concurrency, limit) }, worker));
   if (errors.length) throw new AggregateError(errors, "Incomplete benchmark");
   return results;
 }

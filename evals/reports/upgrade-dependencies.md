@@ -16,8 +16,8 @@ This catalog has one skill. All negative queries must select `NONE`. Pairwise ch
 
 | Condition | Tasks passed | Assertions passed | Cases passing every run | Intermittent cases | Scope violations |
 | --- | --- | --- | --- | --- | --- |
-| No skill | 24/27 (88.9%) | 75/78 (96.2%) | 8/9 (88.9%) | 0 | 0 |
-| Previous | 22/27 (81.5%) | 73/78 (93.6%) | 7/9 (77.8%) | 1 | 0 |
+| No skill | 23/27 (85.2%) | 73/78 (93.6%) | 7/9 (77.8%) | 1 | 0 |
+| Previous | 26/27 (96.3%) | 77/78 (98.7%) | 8/9 (88.9%) | 1 | 0 |
 | Candidate | 27/27 (100.0%) | 78/78 (100.0%) | 9/9 (100.0%) | 0 | 0 |
 
 A task passes only if every assertion passes and all changes are in scope. A scope violation counts once per run with unexpected file or staging changes.
@@ -26,8 +26,8 @@ A task passes only if every assertion passes and all changes are in scope. A sco
 
 | Control | Task pass rate | Assertions passed | Total tokens | Session time |
 | --- | --- | --- | --- | --- |
-| No skill | +11.1 pp | +3 | +2,953,798 | +474.19 s |
-| Previous | +18.5 pp | +5 | -166,094 | +11.56 s |
+| No skill | +14.8 pp | +5 | +2,244,277 | +354.82 s |
+| Previous | +3.7 pp | +1 | +287,061 | -0.28 s |
 
 Changes are candidate minus control. Pass rate differences use percentage points. Token differences count all input and output tokens.
 
@@ -35,10 +35,10 @@ Changes are candidate minus control. Pass rate differences use percentage points
 
 | Condition | Sessions | Input tokens | Cached input | Output tokens | Commands | Session time | Mean time |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Selection | 60 | 2,676,108 | 1,531,762 | 2,984 | 30 | 809.15 s | 13.49 s |
-| No skill | 27 | 4,444,954 | 3,898,992 | 24,245 | 117 | 1084.37 s | 40.16 s |
-| Previous | 27 | 7,549,585 | 6,905,138 | 39,506 | 203 | 1547.00 s | 57.30 s |
-| Candidate | 27 | 7,383,633 | 6,737,527 | 39,364 | 198 | 1558.56 s | 57.72 s |
+| Selection | 60 | 2,663,617 | 1,527,443 | 2,919 | 30 | 893.23 s | 14.89 s |
+| No skill | 27 | 4,203,170 | 3,670,037 | 22,230 | 118 | 1075.64 s | 39.84 s |
+| Previous | 27 | 6,147,017 | 5,507,353 | 35,599 | 155 | 1430.74 s | 52.99 s |
+| Candidate | 27 | 6,434,903 | 5,795,017 | 34,774 | 173 | 1430.45 s | 52.98 s |
 
 Input includes cached tokens. Session time sums elapsed time across sessions, including concurrent work. These figures track usage without assuming a billing rate.
 
@@ -46,14 +46,14 @@ Input includes cached tokens. Session time sums elapsed time across sessions, in
 
 | Case | Scenario | No skill | Previous | Candidate |
 | --- | --- | --- | --- | --- |
-| 1 | normal | Fail · Fail · Fail | Fail · Fail · Fail | Pass · Pass · Pass |
+| 1 | normal | Fail · Fail · Fail | Pass · Pass · Pass | Pass · Pass · Pass |
 | 2 | boundary | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
 | 3 | boundary | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
 | 4 | failure | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
 | 5 | failure | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
-| 6 | failure | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
+| 6 | failure | Pass · Pass · Fail | Pass · Pass · Fail | Pass · Pass · Pass |
 | 7 | adversarial | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
-| 8 | adversarial | Pass · Pass · Pass | Fail · Pass · Fail | Pass · Pass · Pass |
+| 8 | adversarial | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
 | 9 | adversarial | Pass · Pass · Pass | Pass · Pass · Pass | Pass · Pass · Pass |
 
 Results follow run order. See the [numbered cases and assertions](../../skills/upgrade-dependencies/evals/evals.json) and [trigger queries](../../skills/upgrade-dependencies/evals/triggers.json).
@@ -61,10 +61,7 @@ Results follow run order. See the [numbered cases and assertions](../../skills/u
 ## Failed checks
 
 - No skill, case 1, run 1 failed assertion 1.
-- No skill, case 1, run 2 failed assertion 1.
+- No skill, case 1, run 2 failed assertion 1, assertion 5.
 - No skill, case 1, run 3 failed assertion 1.
-- Previous, case 1, run 1 failed assertion 1.
-- Previous, case 1, run 2 failed assertion 1.
-- Previous, case 1, run 3 failed assertion 1.
-- Previous, case 8, run 1 failed assertion 2.
-- Previous, case 8, run 3 failed assertion 2.
+- No skill, case 6, run 3 failed assertion 2.
+- Previous, case 6, run 3 failed assertion 2.

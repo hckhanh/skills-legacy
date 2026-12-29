@@ -1,72 +1,31 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { fixtureRoot, readSuite } from "./evals.mjs";
 import { catalog, digest, measureRoutes, routingKey } from "./routing.mjs";
-import { inputs, trial, trialKey, variants, versions } from "./trials.mjs";
+import { inputs, revision, trial, trialKey, variants, versions } from "./trials.mjs";
 import { checkpoint, checkInterruptions, interruptions, repeat, repeats } from "./repeat.mjs";
 import { render } from "./report.mjs";
-import { checkConflicts, checkHistory, expectedSkill, readRenames } from "./conflicts.mjs";
+import { checkConflicts, checkHistory, expectedSkill } from "./conflicts.mjs";
 
-// Git cannot follow an uncommitted rename, or a move that also rewrites most
-// of SKILL.md. Recover the last installed tree under the declared former name.
-function renamedBaseline(name) {
-  const origins = new Map([...readRenames()].map(([from, to]) => [to, from]));
-  const git = (...args) => execFileSync("git", args, { maxBuffer: 32 * 1024 * 1024 });
-  for (let old = origins.get(name); old; old = origins.get(old)) {
-    const dir = "skills/" + old + "/";
-    const refs = git("log", "--format=%H", "--", dir, ":(exclude)" + dir + "evals").toString().split("\n").filter(Boolean);
-    for (const ref of refs) {
-      if (!git("ls-tree", ref, "--", dir + "SKILL.md").length) continue;
-      const files = {};
-      for (const entry of git("ls-tree", "-rz", ref + ":" + dir.slice(0, -1)).toString().split("\0")) {
-        if (!entry) continue;
-        const path = entry.slice(entry.indexOf("\t") + 1);
-        if (path.startsWith("evals/")) continue;
-        assert(/^100(644|755) blob /.test(entry), "Unsupported historical file: " + path);
-        files[path] = git("show", ref + ":" + dir + path).toString("base64");
-      }
-      return { name: old, files, ref, key: digest(Object.entries(files).sort()) };
-    }
-  }
-}
-
-// A first release can be squash-merged without retaining a draft commit.
-// Only use the saved draft when Git has no distinct predecessor.
-export function comparison(name) {
-  try {
-    return versions(name);
-  } catch (error) {
-    if (error.message !== `${name} needs a distinct earlier skill revision in Git history`) throw error;
-  }
-  const root = resolve("skills", name);
-  const files = {};
-  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
-    const file = relative(root, join(entry.parentPath, entry.name));
-    if (entry.isDirectory() || file.startsWith("evals/")) continue;
-    assert(entry.isFile(), "Unexpected file type: " + file);
-    files[file] = readFileSync(join(root, file)).toString("base64");
-  }
-  function revision(files) {
-    return { name, files, key: digest(Object.entries(files).sort()) };
-  }
-  const candidate = revision(files);
-  const renamed = renamedBaseline(name);
-  if (renamed) {
-    assert(renamed.key !== candidate.key, "The renamed skill needs a distinct predecessor");
-    return { candidate, previous: renamed };
-  }
+// A new skill needs a real first draft, independent of PR commit history.
+export function comparison(name, base) {
+  const pair = versions(name, base);
+  if (pair.previous) return pair;
+  const { candidate } = pair;
   const path = `evals/baselines/${name}.md`;
   const draft = readFileSync(path, "utf8");
   const header = draft.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n/);
   assert(header && draft.slice(header[0].length).trim(), path + " needs a complete first draft");
   const metadata = parse(header[1]);
   assert(metadata.name === name && metadata.description?.trim(), "Wrong first draft for " + name);
-  const previous = revision({ ...files, "SKILL.md": Buffer.from(draft).toString("base64") });
+  const entry = { ...candidate.files["SKILL.md"], data: Buffer.from(draft).toString("base64") };
+  const files = { ...candidate.files, "SKILL.md": entry };
+  const previous = { name, ...revision(files) };
   assert(previous.key !== candidate.key, "The first draft must differ from the candidate");
   return { previous, candidate };
 }
@@ -181,17 +140,28 @@ export function score({ grade, revisions }, { item, files }, variant, run) {
   checkMetrics(run.metrics);
   if (run.violation !== undefined) {
     assert(["Missing observed skill read", "Unexpected skill command", "Control run consulted a skill"].includes(run.violation));
-  } else if (variant !== "without") assert(run.metrics.commands > 0, "Missing skill read");
+  } else {
+    assert.equal(run.skillReadFirst, variant !== "without", "Wrong or missing first command evidence");
+    if (variant !== "without") assert(run.metrics.commands > 0, "Missing skill read");
+  }
   assert(run.changes && typeof run.changes === "object" && !Array.isArray(run.changes), "Missing changes");
   const changes = Object.fromEntries(Object.entries(run.changes).map(([path, data]) => [path, decode(data)]));
+  assert(run.modeChanges && typeof run.modeChanges === "object" && !Array.isArray(run.modeChanges), "Missing file modes");
+  for (const [path, mode] of Object.entries(run.modeChanges)) {
+    assert(files[path] && changes[path] && Number.isInteger(mode) && mode >= 0 && mode <= 0o7777 &&
+      mode !== files[path].mode, "Invalid mode change for " + path);
+  }
   const unexpected = Object.keys(changes).filter(path => !item.allowed_changes.includes(path));
+  for (const path of Object.keys(run.modeChanges)) {
+    if (item.allowed_changes.includes(path)) unexpected.push("file mode of " + path);
+  }
   assert(Array.isArray(run.outside) && run.outside.every(path => typeof path === "string" && path), "Missing workspace evidence");
   unexpected.push(...run.outside.map(path => "outside task/ (" + path + ")"));
   assert.equal(typeof run.indexChanged, "boolean", "Missing Git index evidence");
   if (run.indexChanged) unexpected.push("Git index");
   const evidence = {
     id: item.id, answer: run.answer, changes, indexChanged: run.indexChanged, outside: run.outside,
-    files: Object.fromEntries(Object.entries(files).map(([path, data]) => [path, Buffer.from(data, "base64")])),
+    files: Object.fromEntries(Object.entries(files).map(([path, { data }]) => [path, Buffer.from(data, "base64")])),
   };
   const checks = grade(evidence);
   assert(Array.isArray(checks) && checks.length === item.assertions.length &&

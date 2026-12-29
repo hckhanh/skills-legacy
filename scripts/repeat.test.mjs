@@ -28,6 +28,28 @@ test("run each job three times without replacing failures or losing order", asyn
   await assert.rejects(repeat(["a"], async () => { throw new Error("incomplete"); }, 1), /Incomplete benchmark/);
 });
 
+test("a concurrency cap limits clients while retaining every scheduled slot", async () => {
+  const original = process.env.SKILLS_BENCHMARK_CONCURRENCY;
+  try {
+    process.env.SKILLS_BENCHMARK_CONCURRENCY = "2";
+    let active = 0;
+    let peak = 0;
+    const results = await repeat(["a", "b", "c"], async (name, index, attempt) => {
+      peak = Math.max(peak, ++active);
+      await new Promise(resolve => setImmediate(resolve));
+      active--;
+      return name + attempt;
+    });
+    assert.equal(peak, 2);
+    assert.deepEqual(results, [["a1", "a2", "a3"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]]);
+    process.env.SKILLS_BENCHMARK_CONCURRENCY = "0";
+    await assert.rejects(repeat(["a"], () => assert.fail("invalid limit")), /positive benchmark/);
+  } finally {
+    if (original === undefined) delete process.env.SKILLS_BENCHMARK_CONCURRENCY;
+    else process.env.SKILLS_BENCHMARK_CONCURRENCY = original;
+  }
+});
+
 test("checkpoints preserve the original answer, reject stale input and retain interrupted sessions", async t => {
   const dir = temporary(t);
   const capture = checkpoint(dir);
@@ -67,7 +89,8 @@ function example() {
     row[variant] = attempts.map(n => ({
       key: trialKey(item, {}, revisions[variant]), metrics: { ...metrics, input: variant === "candidate" ? 120 : 100 },
       answer: variant === "without" && n === 2 ? "missing" : "owners",
-      changes: {}, outside: [], indexChanged: false, sessionId: digest(variant, n),
+      changes: {}, modeChanges: {}, outside: [], indexChanged: false, sessionId: digest(variant, n),
+      skillReadFirst: variant !== "without",
     }));
   }
   const data = { suite: spec.suite, previous: spec.previous, codex: "codex-cli test", interruptions: [], routing, cases: [row] };

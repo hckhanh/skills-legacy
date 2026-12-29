@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { route, transcript } from "./codex.mjs";
 import { checkConflicts, checkHistory } from "./conflicts.mjs";
-import { comparison } from "./quality.mjs";
+import { comparison, record, score } from "./quality.mjs";
 import { checkpoint, InterruptedSession, interruptions } from "./repeat.mjs";
 import { catalog, digest } from "./routing.mjs";
-import { trial, versions } from "./trials.mjs";
+import { inputs, trial, trialKey, versions } from "./trials.mjs";
 
 function workspace(t) {
   const dir = mkdtempSync(join(tmpdir(), "skill-check-"));
@@ -24,10 +24,57 @@ function read(cwd, path) {
 
 const result = { answer: "NONE", sessionId: digest("example"), metrics: { ms: 1 }, commands: [] };
 
+test("a single complete skill read must finish before project inspection or edits", async () => {
+  const item = { id: 1, prompt: "Inspect the report", staged_files: [] };
+  const files = { "SKILL.md": { data: Buffer.from("Instructions").toString("base64"), mode: 0o644 } };
+  const version = { name: "example", key: "example", files };
+  const inspect = { id: "two", type: "command_execution", command: "cat task/report.mjs" };
+  const start = item => ({ type: "item.started", item });
+  const end = item => ({ type: "item.completed", item });
+  const run = events => trial(item, {}, version, async cwd => {
+    const cat = { id: "one", type: "command_execution", ...read(cwd, "../skill/example/SKILL.md") };
+    return transcript([
+      { type: "thread.started", thread_id: "example" },
+      ...events(cat),
+      end({ type: "agent_message", text: "Done" }),
+      { type: "turn.completed", usage: { input_tokens: 10, cached_input_tokens: 0, output_tokens: 1 } },
+    ].map(e => JSON.stringify(e)).join("\n"));
+  });
+  for (const events of [
+    cat => [end(inspect), end(cat)],
+    cat => [end({ type: "file_change" }), end(cat)],
+    cat => [start(inspect), start(cat), end(cat), end(inspect)],
+    cat => [start(cat), start(inspect), end(cat), end(inspect)],
+    cat => [end({ ...cat, command: "true && " + cat.command })],
+    cat => [end({ ...cat, command: cat.command + "; true" })],
+    cat => [end({ ...cat, exit_code: 1 }), end(cat)],
+    cat => [end({ ...cat, aggregated_output: "Partial" })],
+    cat => [end(cat), end(cat)],
+  ]) {
+    const failed = await run(events);
+    assert(failed.violation, events.toString());
+    assert.equal(failed.skillReadFirst, false);
+  }
+  const clean = await run(cat => {
+    const wrapped = { ...cat, command: "/bin/zsh -lc '" + cat.command + "'" };
+    return [start(wrapped), end(wrapped), start(inspect), end(inspect)];
+  });
+  assert(clean.skillReadFirst && !clean.violation);
+});
+
 test("only an incomplete turn is a resumable failure", () => {
   assert.throws(() => transcript('{"type":"turn.failed"}'), InterruptedSession);
   assert.throws(() => transcript('{"type":"turn.completed"}'), err =>
     !(err instanceof InterruptedSession) && /answer/.test(err.message));
+});
+
+test("even a failed skill probe invalidates the no-skill control", async () => {
+  const item = { id: 1, prompt: "Inspect the report", staged_files: [] };
+  const run = await trial(item, {}, undefined, async () => ({
+    ...result, commands: [{ command: "test -f ../skill/example/SKILL.md", exit_code: 1, status: "completed" }],
+  }));
+  assert.equal(run.violation, "Control run consulted a skill");
+  assert.equal(run.skillReadFirst, false);
 });
 
 test("a completed false activation survives resume with the original evidence", async t => {
@@ -46,7 +93,7 @@ test("a completed false activation survives resume with the original evidence", 
 
 test("scope covers siblings, hidden paths, staged files and changes to the supplied skill", async () => {
   const item = { id: 8, prompt: "Review this", staged_files: ["draft.txt"] };
-  const files = { "draft.txt": Buffer.from("original").toString("base64") };
+  const files = { "draft.txt": { data: Buffer.from("original").toString("base64"), mode: 0o644 } };
   const version = { name: "example", key: "key", files: { "SKILL.md": files["draft.txt"] } };
   const run = await trial(item, files, version, async cwd => {
     const command = read(cwd, "../skill/example/SKILL.md");
@@ -79,7 +126,7 @@ function repository(t) {
   const start = process.cwd();
   t.after(() => process.chdir(start));
   const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
-  git("init", "-q");
+  git("init", "-q", "-b", "main");
   const save = (path, value) => {
     writeFileSync(join(dir, path), value);
     git("add", path);
@@ -90,6 +137,98 @@ function repository(t) {
   return { git, save };
 }
 
+test("two skill edits use the same control locally, in the PR merge and after squash", t => {
+  const { git, save } = repository(t);
+  mkdirSync("skills/example/agents", { recursive: true });
+  save("skills/example/SKILL.md", "Instructions");
+  const path = "skills/example/agents/openai.yaml";
+  const base = save(path, "interface: original");
+  git("switch", "-qc", "topic");
+  save(path, "interface: intermediate");
+  save(path, "interface: final");
+  const local = versions("example", "");
+  assert.equal(local.previous.ref, base);
+  assert.deepEqual(versions("example", base), local);
+  assert.throws(() => versions("example", "HEAD~1"), /Invalid comparison commit/);
+
+  git("switch", "-qc", "merge-preview", "main");
+  git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "merge", "--no-ff", "-qm", "test: PR", "topic");
+  assert.deepEqual(versions("example", base), local);
+  const tree = git("rev-parse", "HEAD^{tree}");
+  git("switch", "-q", "main");
+  git("merge", "-q", "--squash", "topic");
+  save(path, "interface: final");
+  assert.equal(git("rev-parse", "HEAD^{tree}"), tree);
+  assert.deepEqual(versions("example", base), local);
+  assert.deepEqual(versions("example", ""), local);
+});
+
+test("a new skill uses its saved draft even when the PR contains another draft commit", t => {
+  const { git, save } = repository(t);
+  const base = save("README.md", "New collection");
+  git("switch", "-qc", "topic");
+  mkdirSync("skills/example", { recursive: true });
+  mkdirSync("evals/baselines", { recursive: true });
+  const header = "---\nname: example\ndescription: Summarize notes.\n---\n";
+  save("evals/baselines/example.md", header + "Draft");
+  save("skills/example/SKILL.md", header + "Intermediate");
+  save("skills/example/SKILL.md", header + "Final");
+  const pair = comparison("example", base);
+  assert.equal(Buffer.from(pair.previous.files["SKILL.md"].data, "base64").toString(), header + "Draft");
+  assert.deepEqual(comparison("example", ""), pair);
+});
+
+test("preserve executable files in both revisions and catch permission-only workspace edits", async t => {
+  const root = process.cwd();
+  const { git, save } = repository(t);
+  mkdirSync("skills/example/scripts", { recursive: true });
+  mkdirSync("evals/fixtures/example", { recursive: true });
+  const helper = "skills/example/scripts/export.sh";
+  const fixture = "evals/fixtures/example/report.mjs";
+  save("skills/example/SKILL.md", "Instructions");
+  writeFileSync(helper, "echo report");
+  chmodSync(helper, 0o644);
+  const base = save(helper, "echo report");
+  const plain = versions("example", base).candidate;
+  chmodSync(helper, 0o755);
+  const executable = versions("example", base).candidate;
+  assert.notEqual(plain.key, executable.key);
+  const ref = save(helper, "echo report");
+  assert.match(git("ls-tree", ref, "--", helper), /^100755/);
+  save("skills/example/SKILL.md", "Updated instructions");
+  const { previous, candidate } = versions("example", ref);
+  assert.equal(previous.key, executable.key);
+  assert.equal(previous.files["scripts/export.sh"].mode, 0o755);
+  assert.equal(candidate.files["scripts/export.sh"].mode, 0o755);
+
+  const item = { id: 1, files: ["report.mjs"], allowed_changes: [], assertions: ["Read only"], staged_files: [] };
+  writeFileSync(fixture, "original");
+  chmodSync(fixture, 0o644);
+  const regular = inputs("example", item);
+  chmodSync(fixture, 0o755);
+  const files = inputs("example", item);
+  process.chdir(root);
+  assert.notEqual(trialKey(item, files, candidate), trialKey(item, regular, candidate));
+  for (const version of [previous, candidate]) {
+    const run = record(await trial(item, files, version, async cwd => {
+      const file = join(cwd, "task/report.mjs");
+      assert.equal(statSync(file).mode & 0o777, 0o755);
+      assert.equal(statSync(join(cwd, "../skill/example/scripts/export.sh")).mode & 0o777, 0o755);
+      chmodSync(file, 0o744);
+      return { ...result, metrics: { input: 1, output: 1, cached: 0, ms: 1, commands: 2 },
+        commands: [read(cwd, "../skill/example/SKILL.md"), { command: "chmod 744 task/report.mjs" }] };
+    }));
+    assert.deepEqual(run.changes, { "report.mjs": "original" });
+    assert.deepEqual(run.modeChanges, { "report.mjs": 0o744 });
+    const spec = { revisions: { previous, candidate }, grade: ({ changes }) => [!Object.keys(changes).length] };
+    const variant = version === candidate ? "candidate" : "previous";
+    const scored = score(spec, { item, files }, variant, run);
+    assert.deepEqual(scored.unexpected, ["report.mjs"]);
+    assert.deepEqual(scored.failures, ["Read only"]);
+    assert(!scored.ok);
+  }
+});
+
 test("previous version includes helper and metadata edits, skips evals and follows moves", t => {
   const { git, save } = repository(t);
   for (const folder of ["scripts", "agents", "evals"]) mkdirSync(join("skills/old", folder), { recursive: true });
@@ -97,15 +236,15 @@ test("previous version includes helper and metadata edits, skips evals and follo
   const helper = save("skills/old/scripts/run.mjs", "export const value = 1;");
   const metadata = save("skills/old/agents/openai.yaml", "interface: {}");
   save("skills/old/evals/evals.json", "{}");
-  assert.equal(versions("old").previous.ref, helper);
+  assert.equal(versions("old", git("rev-parse", "HEAD")).previous.ref, helper);
   git("mv", "skills/old", "skills/new");
   mkdirSync("evals");
   writeFileSync("evals/renames.json", JSON.stringify({ old: "new" }));
   writeFileSync("skills/new/SKILL.md", "---\nname: new\n---\nInspect inputs and report missing files.\n");
-  const working = comparison("new");
+  const working = comparison("new", git("rev-parse", "HEAD"));
   assert.equal(working.previous.ref, metadata);
   save("skills/new/SKILL.md", "---\nname: new\n---\nInspect inputs and report missing files.\n");
-  const { previous } = versions("new");
+  const { previous } = versions("new", git("rev-parse", "HEAD"));
   assert.equal(previous.name, "old");
   assert.equal(previous.ref, metadata);
   assert.equal(previous.key, working.previous.key);

@@ -38,13 +38,19 @@ export function transcript(output) {
   const answer = completed.findLast(item => item.type === "agent_message")?.text;
   assert(answer?.trim(), "Codex did not return an answer");
   const commands = completed.filter(item => item.type === "command_execution");
+  // Completion order alone hides work started before or during the skill read.
+  const first = commands[0];
+  const firstCommandIsolated = !!first && events.slice(0, events.findIndex(e => e.item === first))
+    .every(({ item }) => item?.type !== "file_change" &&
+      (item?.type !== "command_execution" || item.id === first.id));
   const { input_tokens: input, output_tokens: generated, cached_input_tokens: cached } = turn.usage;
   const threads = events.filter(e => e.type === "thread.started");
   assert(threads.length === 1 && typeof threads[0].thread_id === "string" && threads[0].thread_id.trim(),
     "Expected a single Codex session");
   // Detect accidental reuse without publishing the client's thread identifier.
   const sessionId = createHash("sha256").update(threads[0].thread_id).digest("hex");
-  return { answer, commands, sessionId, metrics: { input, output: generated, cached, commands: commands.length } };
+  return { answer, commands, firstCommandIsolated, sessionId,
+    metrics: { input, output: generated, cached, commands: commands.length } };
 }
 
 export async function session(cwd, prompt, sandbox) {
