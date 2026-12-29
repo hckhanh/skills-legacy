@@ -1,0 +1,12 @@
+# Project-local skill installs (authored skills live in /skills/).
+/.agents/skills/
+/.claude/skills/
+/.codex/skills/
+/skills-lock.json
+
+# Installed Node.js dependencies
+node_modules/
+
+# macOS and JetBrains
+.DS_Store
+.idea/
