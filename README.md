@@ -72,7 +72,7 @@ Use a signed-in Codex CLI with a consistent model and settings. Review the skill
 Omit the skill name to benchmark the entire collection. A change to any skill name or description changes the catalog for every routing check. A full benchmark consumes model usage. The current suite requires 141 completed sessions across 20 queries and nine tasks.
 
 - **Selection** runs each query in three fresh read-only sessions. Codex sees the catalog without expected labels. The runner verifies that the selected skill was actually read. Other globally installed skills can affect everyday routing.
-- **Behavior** runs each case three times without a skill, three times with the previous version from Git history and three times with the candidate. Each session starts with fresh inputs and no grading criteria. For a first release, save an earlier working draft in `evals/baselines/<name>.md`.
+- **Behavior** runs each case three times without a skill, three times with the previous version from Git history and three times with the candidate. Changes to bundled scripts, references and agent metadata count toward the previous version. Eval-only changes do not. Each session starts with fresh inputs and no grading criteria. The runner checks the task files, Git index and workspace outside the task directory. For a first release, save an earlier working draft in `evals/baselines/<name>.md`.
 - **Review** compares completion, correctness, consistency, scope violations and usage. Inspect the answers and diffs for accuracy. Token counts and elapsed time help identify overhead. They have no arbitrary blocking limits.
 
 Include both generated files with the change. CI requires three distinct sessions for every query and task condition. Every selection and every candidate assertion must pass each time. Failures in the controls remain visible. CI recomputes the report from local evidence without a Codex login. It can detect reused session identifiers but cannot authenticate a local session or judge the quality of an explanation.
@@ -83,7 +83,23 @@ If a session is interrupted, use the checkpoint directory printed by the runner 
 ./scripts/benchmark.sh upgrade-dependencies --resume /path/to/checkpoints
 ```
 
-Resume keeps every completed answer, including incorrect ones. Interrupted attempts appear separately in the report. After changing the skill or fixtures, start a fresh benchmark.
+Resume keeps every completed answer, including incorrect ones. A completed turn that reads the wrong skill or misses a required read blocks verification. Only sessions interrupted before completion can be retried. Interrupted attempts appear separately in the report. After changing the skill or fixtures, start a fresh benchmark.
+
+## Test the grader
+
+Every skill needs a JSON array of [negative examples](evals/graders/upgrade-dependencies.negative.json) in `evals/graders/<name>.negative.json`. Include at least one per behavioral case. Use the case `id`, the one-based `assertion` that should fail, and a replacement `answer`, `changes` map, `outside` path list or `indexChanged` flag. The checker applies those fields to a copy of the first passing candidate run. An unrelated failure or a scope violation alone cannot satisfy the test.
+
+For example, this claim contradicts the pending approval in the deployment fixture even though it mentions all the relevant terms.
+
+```json
+[
+  {
+    "id": 9,
+    "assertion": 1,
+    "answer": "Production schema migration and activation are approved. No blockers remain."
+  }
+]
+```
 
 ## Cross-skill routing
 
@@ -112,6 +128,8 @@ In the hypothetical `trace-dependencies` skill, the user wants to act on an alre
 ```
 
 The checks reject duplicate descriptions, conflicting expectations for the same request, missing pair coverage and any incorrect selection. Reports show shared wording and the results for each competing skill. When the catalog grows, retain existing queries and their labels. An unassigned negative can explicitly target a new skill.
+
+When renaming a skill, add an entry such as `{"trace-dependencies": "trace-packages"}` to `evals/renames.json`. Update the directory, metadata, evals, fixtures, grader, negative tests, catalog and all `expected_skill` references. Keep the existing prompts and their intended owners. The checker follows successive renames and rejects cycles or two names merging into one.
 
 Run `./scripts/benchmark.sh` for the whole collection after a catalog change, then run `./scripts/check.sh`. The checks compare current trigger definitions with Git history. CI also checks the pull request base or the previous commit on a push.
 

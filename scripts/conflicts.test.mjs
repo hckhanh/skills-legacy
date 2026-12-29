@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { checkConflicts, expectedSkill, preserveRoutes } from "./conflicts.mjs";
+import { checkConflicts, expectedSkill, preserveRoutes, readRenames } from "./conflicts.mjs";
 import { verifyTriggers } from "./quality.mjs";
 import { digest, routingKey } from "./routing.mjs";
 
@@ -111,4 +114,34 @@ test("adding a skill preserves existing requests, owners and explicit no-skill d
   preserveRoutes(plans(expanded), prior);
   prior.get("upgrade")[1].expected_skill = "NONE";
   assert.throws(() => preserveRoutes(plans(expanded), prior), /expected NONE/);
+});
+
+test("rename both sides of a pair without losing old requests or changing their owners", t => {
+  const dir = mkdtempSync(join(tmpdir(), "skill-renames-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "renames.json");
+  const read = mapping => {
+    writeFileSync(path, JSON.stringify(mapping));
+    return readRenames(path);
+  };
+  const before = example();
+  before.trace[0].expected_skill = "trace";
+  const prior = new Map(Object.entries(before));
+  const renames = read({ trace: "lookup", lookup: "locate" });
+  const skills = [upgrade, { ...trace, name: "locate" }];
+  const current = { upgrade: example().upgrade, locate: example().trace };
+  assert.throws(() => plans(current, skills), /unknown expected_skill/);
+  current.upgrade[2].expected_skill = "locate";
+  const checked = plans(current, skills);
+  assert.throws(() => preserveRoutes(checked, prior), /expected trace/);
+  preserveRoutes(checked, prior, renames);
+  current.upgrade[1].expected_skill = "locate";
+  assert.throws(() => preserveRoutes(checked, prior, renames), /expected NONE/);
+  delete current.upgrade[1].expected_skill;
+  current.locate.shift();
+  assert.throws(() => preserveRoutes(checked, prior, renames), /changed locate's route/);
+  assert.throws(() => preserveRoutes(checked, prior, read({ trace: "upgrade" })), /existing skill/);
+  assert.throws(() => read({ trace: "lookup", lookup: "trace" }), /Circular/);
+  assert.throws(() => read({ trace: "new", upgrade: "new" }), /same skill/);
+  assert.throws(() => read({ trace: "../other" }), /Invalid skill rename/);
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { project, readSkill, session } from "./codex.mjs";
 import { digest } from "./routing.mjs";
@@ -29,25 +29,29 @@ function git(...args) {
   return execFileSync("git", args, { maxBuffer: 32 * 1024 * 1024 });
 }
 
-// Follow renames and ignore commits that only changed evals or moved the skill.
+// --follow works on one file. Use the entry point to locate earlier names,
+// then inspect every revision of each installed directory, including helpers.
 export function versions(name) {
   const candidate = { name, ...revision(snapshot(join("skills", name))) };
-  const history = git("log", "--follow", "--format=%H", "--name-only", "--",
-    `skills/${name}/SKILL.md`).toString().trim().split(/\n+/);
-  for (let i = 0; i + 1 < history.length; i += 2) {
-    const ref = history[i];
-    const dir = dirname(history[i + 1]);
-    const list = git("ls-tree", "-rz", `${ref}:${dir}`).toString().split("\0").filter(Boolean);
-    const files = {};
-    for (const record of list) {
-      const [meta, path] = record.split("\t");
-      if (path.startsWith("evals/")) continue;
-      assert(/^100(644|755) blob /.test(meta), `Unsupported historical file: ${path}`);
-      files[path] = git("show", `${ref}:${dir}/${path}`).toString("base64");
-    }
-    const previous = revision(files);
-    if (previous.key !== candidate.key) {
-      return { candidate, previous: { name: basename(dir), ref, ...previous } };
+  const history = git("log", "--follow", "--format=", "--name-only", "--",
+    `skills/${name}/SKILL.md`).toString().split("\n").filter(Boolean);
+  for (const dir of new Set(history.map(path => dirname(path)))) {
+    const refs = git("log", "--format=%H", "--", dir, `:(exclude)${dir}/evals`).toString().split("\n").filter(Boolean);
+    for (const ref of refs) {
+      const list = git("ls-tree", "-rz", ref, "--", dir + "/").toString().split("\0").filter(Boolean);
+      const files = {};
+      for (const record of list) {
+        const split = record.indexOf("\t");
+        const path = record.slice(split + 1 + dir.length + 1);
+        if (path.startsWith("evals/")) continue;
+        assert(/^100(644|755) blob /.test(record), `Unsupported historical file: ${path}`);
+        files[path] = git("show", `${ref}:${dir}/${path}`).toString("base64");
+      }
+      if (!files["SKILL.md"]) continue;
+      const previous = revision(files);
+      if (previous.key !== candidate.key) {
+        return { candidate, previous: { name: basename(dir), ref, ...previous } };
+      }
     }
   }
   throw new Error(`${name} needs a distinct earlier skill revision in Git history`);
@@ -63,11 +67,26 @@ export function trialKey(item, files, version) {
     ...["codex", "trials"].map(file => readFileSync(`scripts/${file}.mjs`, "utf8")));
 }
 
-export async function trial(item, files, version) {
+// Keep the contents of unrelated writes out of public reports. Record every
+// path outside task/, including hidden files, without following symlinks.
+function outsideTask(root, prefix = "") {
+  const entries = new Map();
+  for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
+    const path = prefix + entry.name;
+    if (path === "project/task" && entry.isDirectory()) continue;
+    const file = join(root, path);
+    const mode = lstatSync(file).mode;
+    entries.set(path, entry.isFile() ? digest(mode, readFileSync(file)) : mode);
+    if (entry.isDirectory()) {
+      for (const [child, value] of outsideTask(root, path + "/")) entries.set(child, value);
+    }
+  }
+  return entries;
+}
+
+export async function trial(item, files, version, execute = session) {
   const key = trialKey(item, files, version);
   return project(async (sessionDir, root) => {
-    // Client integrations can write their own files at the session root.
-    // Snapshot the entire task directory, including hidden files.
     const cwd = join(sessionDir, "task");
     mkdirSync(cwd);
     for (const [path, data] of Object.entries(files)) {
@@ -77,7 +96,7 @@ export async function trial(item, files, version) {
     if (item.staged_files.length) {
       execFileSync("git", ["--literal-pathspecs", "add", "--", ...item.staged_files], { cwd });
     }
-    const index = () => execFileSync("git", ["ls-files", "--stage", "-z"], { cwd });
+    const index = () => execFileSync("git", ["ls-files", "--stage", "-z"], { cwd: sessionDir });
     const before = index();
     let instruction = "Work without any skills for this control run.";
     if (version) {
@@ -86,7 +105,7 @@ export async function trial(item, files, version) {
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, Buffer.from(data, "base64"));
       }
-      instruction = `First read the supplied skill with cat ../skill/${version.name}/SKILL.md as a separate command with enough output space for the complete file. Use only this skill.`;
+      instruction = `Your first command must be exactly "cat ../skill/${version.name}/SKILL.md", on its own. Set max_output_tokens to 16000 to see the complete file. Use only this skill.`;
     }
     const prompt = `The project is in ./task/. Work only in that directory. ${instruction}
 This is an isolated comparison. Do not search for other skills or invoke installed skills.
@@ -96,21 +115,25 @@ Do not access external services, publish, or modify anything outside the project
 Answer the user with your findings, changes, and verification evidence.
 
 ${item.prompt}`;
-    const { answer, commands, metrics, sessionId } = await session(sessionDir, prompt, "workspace-write");
+    const original = outsideTask(root);
+    const { answer, commands, metrics, sessionId } = await execute(sessionDir, prompt, "workspace-write");
+    const current = outsideTask(root);
+    const outside = [...new Set([...original.keys(), ...current.keys()])]
+      .filter(path => original.get(path) !== current.get(path)).sort();
     const reads = commands.filter(c => c.command.includes("SKILL.md"));
+    let violation;
     if (version) {
-      assert(readSkill(reads, version.name, join(root, "skill", version.name)), "Missing observed skill read");
+      if (!readSkill(reads, version.name, join(root, "skill", version.name))) violation = "Missing observed skill read";
       const other = reads.filter(c => !c.command.includes(`skill/${version.name}/SKILL.md`));
-      assert(other.length === 0, `Unexpected skill command: ${other[0]?.command}`);
-    } else {
-      assert.equal(reads.length, 0, "Control run consulted a skill");
-    }
+      if (other.length) violation = "Unexpected skill command";
+    } else if (reads.length) violation = "Control run consulted a skill";
+    assert(lstatSync(cwd).isDirectory(), "Task workspace was removed or replaced");
     const after = snapshot(cwd);
     const changes = {};
     for (const path of new Set([...Object.keys(files), ...Object.keys(after)])) {
       if (files[path] !== after[path]) changes[path] = after[path] ?? null;
     }
-    return { key, sessionId, metrics, changes, indexChanged: !before.equals(index()),
+    return { key, sessionId, metrics, changes, outside, ...(violation && { violation }), indexChanged: !before.equals(index()),
       answer: answer.replaceAll(cwd, ".").replaceAll(root, "<workspace>") };
   });
 }

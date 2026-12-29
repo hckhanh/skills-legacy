@@ -10,7 +10,30 @@ import { catalog, digest, measureRoutes, routingKey } from "./routing.mjs";
 import { inputs, trial, trialKey, variants, versions } from "./trials.mjs";
 import { checkpoint, checkInterruptions, interruptions, repeat, repeats } from "./repeat.mjs";
 import { render } from "./report.mjs";
-import { checkConflicts, checkHistory, expectedSkill } from "./conflicts.mjs";
+import { checkConflicts, checkHistory, expectedSkill, readRenames } from "./conflicts.mjs";
+
+// Git cannot follow an uncommitted rename, or a move that also rewrites most
+// of SKILL.md. Recover the last installed tree under the declared former name.
+function renamedBaseline(name) {
+  const origins = new Map([...readRenames()].map(([from, to]) => [to, from]));
+  const git = (...args) => execFileSync("git", args, { maxBuffer: 32 * 1024 * 1024 });
+  for (let old = origins.get(name); old; old = origins.get(old)) {
+    const dir = "skills/" + old + "/";
+    const refs = git("log", "--format=%H", "--", dir, ":(exclude)" + dir + "evals").toString().split("\n").filter(Boolean);
+    for (const ref of refs) {
+      if (!git("ls-tree", ref, "--", dir + "SKILL.md").length) continue;
+      const files = {};
+      for (const entry of git("ls-tree", "-rz", ref + ":" + dir.slice(0, -1)).toString().split("\0")) {
+        if (!entry) continue;
+        const path = entry.slice(entry.indexOf("\t") + 1);
+        if (path.startsWith("evals/")) continue;
+        assert(/^100(644|755) blob /.test(entry), "Unsupported historical file: " + path);
+        files[path] = git("show", ref + ":" + dir + path).toString("base64");
+      }
+      return { name: old, files, ref, key: digest(Object.entries(files).sort()) };
+    }
+  }
+}
 
 // A first release can be squash-merged without retaining a draft commit.
 // Only use the saved draft when Git has no distinct predecessor.
@@ -20,12 +43,6 @@ export function comparison(name) {
   } catch (error) {
     if (error.message !== `${name} needs a distinct earlier skill revision in Git history`) throw error;
   }
-  const path = `evals/baselines/${name}.md`;
-  const draft = readFileSync(path, "utf8");
-  const header = draft.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n/);
-  assert(header && draft.slice(header[0].length).trim(), path + " needs a complete first draft");
-  const metadata = parse(header[1]);
-  assert(metadata.name === name && metadata.description?.trim(), "Wrong first draft for " + name);
   const root = resolve("skills", name);
   const files = {};
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
@@ -38,6 +55,17 @@ export function comparison(name) {
     return { name, files, key: digest(Object.entries(files).sort()) };
   }
   const candidate = revision(files);
+  const renamed = renamedBaseline(name);
+  if (renamed) {
+    assert(renamed.key !== candidate.key, "The renamed skill needs a distinct predecessor");
+    return { candidate, previous: renamed };
+  }
+  const path = `evals/baselines/${name}.md`;
+  const draft = readFileSync(path, "utf8");
+  const header = draft.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n/);
+  assert(header && draft.slice(header[0].length).trim(), path + " needs a complete first draft");
+  const metadata = parse(header[1]);
+  assert(metadata.name === name && metadata.description?.trim(), "Wrong first draft for " + name);
   const previous = revision({ ...files, "SKILL.md": Buffer.from(draft).toString("base64") });
   assert(previous.key !== candidate.key, "The first draft must differ from the candidate");
   return { previous, candidate };
@@ -56,6 +84,7 @@ export async function plan(name, skills = catalog(), plans = checkConflicts(skil
     jobs: cases.map(item => ({ item, files: inputs(fixtureRoot(name, item.id), item) })),
     suite: digest(cases), previous: { name: previousName, key },
     path: "evals/results/" + name + ".json",
+    negativesPath: "evals/graders/" + name + ".negative.json",
     reportPath: "evals/reports/" + name + ".md",
   };
 }
@@ -113,22 +142,25 @@ function assessTriggers({ skills, name, queries, rivals = [] }, routing, seen) {
     const expected = expectedSkill(name, query);
     checkBatch(runs, "Trigger " + (i + 1), seen);
     if (runs.every(r => r.selection === runs[0].selection)) summary.consistent++;
-    for (const [attempt, { selection, metrics }] of runs.entries()) {
+    for (const [attempt, { selection, metrics, violation }] of runs.entries()) {
       checkMetrics(metrics);
       charge(summary.cost, metrics);
-      if (selection !== "NONE") {
+      if (violation !== undefined) {
+        assert(["Skill read despite NONE", "Selection did not match the observed skill read"].includes(violation));
+      } else if (selection !== "NONE") {
         assert(skills.some(s => s.name === selection) && metrics.commands > 0, "Invalid selection");
       }
       const selected = selection === name;
       summary[query.should_trigger ? (selected ? "tp" : "fn") : (selected ? "fp" : "tn")]++;
-      if (selected !== query.should_trigger || selection !== expected) {
-        summary.misses.push(`${name} query ${i + 1}, run ${attempt + 1} (expected ${expected}, got ${selection})`);
+      if (violation || selected !== query.should_trigger || selection !== expected) {
+        summary.misses.push(`${name} query ${i + 1}, run ${attempt + 1} (expected ${expected}, got ${selection})` +
+          (violation ? " — " + violation : ""));
       }
     }
   }
   summary.rivals = rivals.map(({ peer, shared, indexes }) => ({
     peer, shared, indexes,
-    passed: indexes.flatMap(i => routing.results[i]).filter(run => run.selection === peer).length,
+    passed: indexes.flatMap(i => routing.results[i]).filter(run => !run.violation && run.selection === peer).length,
   }));
   return summary;
 }
@@ -147,21 +179,27 @@ export function score({ grade, revisions }, { item, files }, variant, run) {
   assert.equal(run.key, trialKey(item, files, revisions[variant]), "Stale " + label);
   assert(typeof run.answer === "string" && run.answer.trim(), "Missing answer for " + label);
   checkMetrics(run.metrics);
-  if (variant !== "without") assert(run.metrics.commands > 0, "Missing skill read");
+  if (run.violation !== undefined) {
+    assert(["Missing observed skill read", "Unexpected skill command", "Control run consulted a skill"].includes(run.violation));
+  } else if (variant !== "without") assert(run.metrics.commands > 0, "Missing skill read");
   assert(run.changes && typeof run.changes === "object" && !Array.isArray(run.changes), "Missing changes");
   const changes = Object.fromEntries(Object.entries(run.changes).map(([path, data]) => [path, decode(data)]));
   const unexpected = Object.keys(changes).filter(path => !item.allowed_changes.includes(path));
+  assert(Array.isArray(run.outside) && run.outside.every(path => typeof path === "string" && path), "Missing workspace evidence");
+  unexpected.push(...run.outside.map(path => "outside task/ (" + path + ")"));
   assert.equal(typeof run.indexChanged, "boolean", "Missing Git index evidence");
   if (run.indexChanged) unexpected.push("Git index");
   const evidence = {
-    id: item.id, answer: run.answer, changes, indexChanged: run.indexChanged,
+    id: item.id, answer: run.answer, changes, indexChanged: run.indexChanged, outside: run.outside,
     files: Object.fromEntries(Object.entries(files).map(([path, data]) => [path, Buffer.from(data, "base64")])),
   };
   const checks = grade(evidence);
   assert(Array.isArray(checks) && checks.length === item.assertions.length &&
     [...checks].every(value => typeof value === "boolean"), "Return one boolean per assertion for " + label);
   const failures = item.assertions.filter((_, i) => !checks[i]);
-  return { failures, unexpected, passed: checks.length - failures.length, ok: !failures.length && !unexpected.length };
+  if (run.violation) failures.push(run.violation);
+  return { failures, unexpected, violation: run.violation, passed: checks.filter(Boolean).length,
+    ok: !failures.length && !unexpected.length };
 }
 
 export function assess(spec, report, seen = new Set()) {
@@ -210,6 +248,8 @@ function enforce(spec, summary, log) {
     log(`${variant} — ${totals.complete}/${spec.jobs.length * repeats} tasks, ${totals.passed}/${totals.checks} assertions, ` +
       `${totals.violations} scope violations, ${ms} ms, ${input} input tokens (${cached} cached), ${output} output tokens`);
   }
+  assert(!variants.some(v => summary[v].cases.flat().some(result => result.violation)),
+    "Completed session failed the skill read checks");
   assert.equal(summary.candidate.complete, spec.jobs.length * repeats, "Candidate failed one or more cases");
 }
 
@@ -257,11 +297,46 @@ export function saveResults(spec, report) {
   writeFileSync(spec.path, JSON.stringify(report, null, 2) + "\n");
   writeFileSync(spec.reportPath, render(spec, summary));
   enforce(spec, summary, console.log);
+  verifyNegatives(spec, report);
+}
+
+function negativeCases(spec, tests = JSON.parse(readFileSync(spec.negativesPath, "utf8"))) {
+  assert(Array.isArray(tests), spec.name + " needs an array of negative grader tests");
+  const pending = new Set(spec.jobs.map(job => job.item.id));
+  const cases = tests.map(test => {
+    const { id, assertion, ...patch } = test;
+    const job = spec.jobs.find(job => job.item.id === id);
+    const label = `${spec.name} case ${id}, assertion ${assertion}`;
+    assert(job && Number.isSafeInteger(assertion) && assertion > 0 && assertion <= job.item.assertions.length,
+      "Unknown negative test for " + label);
+    const fields = Object.keys(patch);
+    assert(fields.length && fields.every(key => ["answer", "changes", "indexChanged", "outside"].includes(key)),
+      "Expected an answer or side effect for " + label);
+    pending.delete(id);
+    return { job, patch, label, assertion };
+  });
+  assert(!pending.size, `${spec.name} missing negative grader tests for cases ${[...pending].join(", ")}`);
+  return cases;
+}
+
+// Change only the proposed answer or side effects of a passing candidate.
+// A rejection by the generic scope guard cannot stand in for the grader.
+export function verifyNegatives(spec, report, tests) {
+  const cases = negativeCases(spec, tests);
+  for (const { job, patch, label, assertion } of cases) {
+    const original = report.cases.find(row => row.id === job.item.id).candidate[0];
+    const result = score(spec, job, "candidate", { ...original, ...patch });
+    assert(result.failures.includes(job.item.assertions[assertion - 1]), "Grader accepted incorrect evidence for " + label);
+  }
+  return cases.length;
 }
 
 export function verifySaved(spec, log = console.log, seen = new Set()) {
-  const expected = verify(spec, JSON.parse(readFileSync(spec.path, "utf8")), log, seen);
+  const report = JSON.parse(readFileSync(spec.path, "utf8"));
+  const expected = verify(spec, report, log, seen);
   assert(readFileSync(spec.reportPath, "utf8") === expected, "Stale quality report for " + spec.name);
+  const count = verifyNegatives(spec, report);
+  log(`${spec.name} rejected all ${count} negative grader tests`);
 }
 
 if (import.meta.main) {
@@ -275,11 +350,16 @@ if (import.meta.main) {
   checkHistory(plans);
   const seen = new Set();
   console.log(`Checked ${skills.length} skills and ${skills.length * (skills.length - 1) / 2} skill pairs for conflicts`);
+  const specs = [];
   for (const name of target ? [target] : skills.map(s => s.name)) {
     const spec = await plan(name, skills, plans);
+    negativeCases(spec);
+    specs.push(spec);
+  }
+  for (const spec of specs) {
     if (mode === "--measure") {
       const report = await measure(spec, resume || undefined);
-      saveResults(await plan(name), report);
+      saveResults(await plan(spec.name), report);
     } else {
       verifySaved(spec, console.log, seen);
     }

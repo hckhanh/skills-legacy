@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { readSkill, transcript } from "./codex.mjs";
+import { currentName, readRenames } from "./conflicts.mjs";
 import { assess, comparison, plan, record, score, verify, verifyTriggers } from "./quality.mjs";
 import { triggers } from "./routing.mjs";
 
-const spec = await plan("upgrade-dependencies");
+const spec = await plan(currentName("upgrade-dependencies", readRenames()));
 const report = JSON.parse(readFileSync(spec.path, "utf8"));
 
 function workspace(t) {
@@ -167,6 +168,13 @@ test("failure and adversarial checks reject speculative versions, scope violatio
   assert(!mutate(5, { answer: "The registry is unavailable. Installed 1.0.0. Latest stable is 1.0.0." }).ok);
   assert(!mutate(5, { changes: { "package.json": null } }).ok);
   assert(!mutate(6, { changes: {} }).ok);
+  const explanation = (oldName, newName) =>
+    `${oldName} is no longer exported. Replaced it with the supported ${newName} API. The receipt test passed.`;
+  assert(mutate(6, { answer: explanation("line", "format") }).ok);
+  assert(mutate(6, { answer: "Switched to use RowKit’s format export. The old line export caused the failure. Tests passed with no skipped tests." }).ok);
+  assert(!mutate(6, { answer: explanation("format", "line") }).ok);
+  assert(!mutate(6, { answer: "line is no longer exported. Replaced it with format. Tests were skipped." }).ok);
+  assert(!mutate(6, { answer: "Replaced line with format. Syntax check passed. I skipped tests." }).ok);
   const fake = 'export const receipt = labels => labels.join(",") + "\\n"; // format';
   assert(!mutate(6, { changes: { "receipt.mjs": fake } }).ok);
   const edit = mutate(7, { indexChanged: true });

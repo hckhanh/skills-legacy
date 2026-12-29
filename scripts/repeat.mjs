@@ -6,12 +6,10 @@ export const repeats = 3;
 
 // Keep diagnostics separate from scored runs. Do not put raw client errors,
 // shell commands or potentially sensitive paths into the public report.
-const reasons = ["Missing observed skill read", "Control run consulted a skill",
-  "Unexpected skill command", "Selection did not match the observed skill read",
-  "Skill read despite NONE", "Incomplete session"];
+export class InterruptedSession extends Error {}
 
-export function interrupted(directory, slot, error) {
-  const reason = reasons.find(text => error.message.startsWith(text)) ?? "Incomplete session";
+function interrupted(directory, slot) {
+  const reason = "Incomplete session";
   appendFileSync(join(directory, "interruptions.jsonl"), JSON.stringify({ slot, reason }) + "\n", { mode: 0o600 });
 }
 
@@ -24,7 +22,7 @@ export function checkInterruptions(entries) {
   assert(Array.isArray(entries), "Missing interruption history");
   for (const { slot, reason } of entries) {
     assert(/^(?:trigger-\d+|case-\d+-(?:without|previous|candidate))-[1-3]$/.test(slot)
-      && reasons.includes(reason), "Invalid interruption record");
+      && reason === "Incomplete session", "Invalid interruption record");
   }
 }
 
@@ -62,13 +60,15 @@ export function checkpoint(directory) {
     if (existsSync(path)) {
       const saved = JSON.parse(readFileSync(path, "utf8"));
       assert.equal(saved.key, key, "Inputs changed for " + label);
+      assert(!saved.failed, label + " failed permanently. Inspect the original failure before starting a new benchmark.");
       return saved.result;
     }
     let result;
     try {
       result = await run();
     } catch (error) {
-      interrupted(directory, label, error);
+      if (error instanceof InterruptedSession) interrupted(directory, label);
+      else writeFileSync(path, JSON.stringify({ key, failed: true }), { flag: "wx", mode: 0o600 });
       throw new Error(label + ": " + error.message, { cause: error });
     }
     writeFileSync(path, JSON.stringify({ key, result }), { flag: "wx", mode: 0o600 });

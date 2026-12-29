@@ -28,7 +28,7 @@ cp scripts/*.mjs "$work/"
   unset GH_TOKEN GITHUB_TOKEN
   npm install --prefix "$work" --no-save skills@1.12.2 yaml@2.9.1
   node "$work/validate.mjs" "${skills[@]}"
-  node --test "$work/quality.test.mjs" "$work/repeat.test.mjs" "$work/conflicts.test.mjs"
+  node --test "$work/quality.test.mjs" "$work/repeat.test.mjs" "$work/conflicts.test.mjs" "$work/runner.test.mjs"
   node "$work/quality.mjs" --verify
   cd "$work"
   ./node_modules/.bin/skills add "$repo" --project --agent codex --skill '*' --copy --yes --no-telemetry

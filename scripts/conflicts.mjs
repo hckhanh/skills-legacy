@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { triggers } from "./routing.mjs";
 
 // Ignore punctuation, casing and spacing, but retain word order. For example,
@@ -74,21 +75,50 @@ export function checkConflicts(skills, read = triggers) {
   return plans;
 }
 
-export function preserveRoutes(plans, prior) {
-  const added = new Set([...plans.keys()].filter(name => !prior.has(name)));
-  if (!added.size) return;
-  for (const [name, old] of prior) {
+// Make renames explicit even in an unstaged checkout. Keep the chain so an
+// older pull request base can be compared across more than one rename.
+export function readRenames(path = "evals/renames.json") {
+  if (!existsSync(path)) return new Map();
+  const data = JSON.parse(readFileSync(path, "utf8"));
+  assert(data && typeof data === "object" && !Array.isArray(data), "Expected a rename mapping");
+  const renames = new Map(Object.entries(data));
+  const valid = value => typeof value === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value);
+  assert.equal(new Set(renames.values()).size, renames.size, "Two skills cannot rename to the same skill");
+  for (const [from, to] of renames) {
+    assert(valid(from) && valid(to), "Invalid skill rename");
+    currentName(from, renames);
+  }
+  return renames;
+}
+
+export function currentName(name, renames) {
+  const seen = new Set();
+  while (renames.has(name)) {
+    assert(!seen.has(name), "Circular skill rename");
+    seen.add(name);
+    name = renames.get(name);
+  }
+  return name;
+}
+
+export function preserveRoutes(plans, prior, renames = new Map()) {
+  const owners = new Set([...prior.keys()].map(name => currentName(name, renames)));
+  assert.equal(owners.size, prior.size, "Cannot rename over an existing skill");
+  const added = new Set([...plans.keys()].filter(name => !owners.has(name)));
+  for (const [original, old] of prior) {
+    const name = currentName(original, renames);
+    if (name !== original) assert(plans.has(name) && !plans.has(original), "Invalid rename for " + original);
     if (!plans.has(name)) continue;
     const current = new Map(plans.get(name).queries.map(q => [q.query, q]));
     for (const item of old) {
       const next = current.get(item.query);
       const target = next && expectedSkill(name, next);
-      const previous = expectedSkill(name, item);
+      const previous = currentName(expectedSkill(original, item), renames);
       // A new skill can take an unassigned near miss only by explicitly
       // claiming it. Existing owners and explicit NONE labels stay protected.
       const newOwner = !item.should_trigger && item.expected_skill === undefined && added.has(target);
       assert(next && next.should_trigger === item.should_trigger && (target === previous || newOwner),
-        `Adding ${[...added].join(", ")} changed ${name}'s route for "${item.query}" (expected ${previous})`);
+        `Catalog update changed ${name}'s route for "${item.query}" (expected ${previous})`);
     }
   }
 }
@@ -97,9 +127,12 @@ function git(...args) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
 }
 
-export function checkHistory(plans) {
+export function checkHistory(plans, base = process.env.SKILLS_BASE_SHA) {
+  const renames = readRenames();
+  for (const from of renames.keys()) {
+    assert(!plans.has(from) && plans.has(currentName(from, renames)), "Invalid rename for " + from);
+  }
   const refs = new Set(git("rev-list", "--parents", "-n", "1", "HEAD").split(" ").slice(0, 2));
-  const base = process.env.SKILLS_BASE_SHA;
   if (base && !/^0+$/.test(base)) {
     assert(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(base), "Invalid comparison commit");
     refs.add(base);
@@ -113,6 +146,6 @@ export function checkHistory(plans) {
       const path = `skills/${name}/evals/triggers.json`;
       prior.set(name, paths.includes(path) ? JSON.parse(git("show", ref + ":" + path)) : []);
     }
-    preserveRoutes(plans, prior);
+    preserveRoutes(plans, prior, renames);
   }
 }

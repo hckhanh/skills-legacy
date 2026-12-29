@@ -5,6 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { InterruptedSession } from "./repeat.mjs";
 
 export async function project(run) {
   const root = mkdtempSync(join(tmpdir(), "skill-run-"));
@@ -24,6 +25,10 @@ export function copySkill(source, target) {
 
 export function transcript(output) {
   const events = output.trim().split("\n").map(line => JSON.parse(line));
+  if (!events.some(event => event.type === "turn.completed")) {
+    const failure = events.find(event => event.type === "turn.failed" || event.type === "error");
+    throw new InterruptedSession(failure?.error?.message ?? (failure ? "Codex session failed" : "Incomplete Codex session"));
+  }
   const completed = events.filter(e => e.type === "item.completed").map(e => e.item);
   const error = events.find(e => e.type === "error" || e.type === "turn.failed")
     ?? completed.find(item => item.type === "error" && item.severity !== "warning");
@@ -48,10 +53,13 @@ export async function session(cwd, prompt, sandbox) {
   const output = await new Promise((accept, reject) => {
     const child = execFile("codex", args, { cwd, timeout: 300_000, maxBuffer: 32 * 1024 * 1024 },
       (error, stdout, stderr) => {
-        if (error) reject(new Error(`Codex failed (${error.code ?? error.signal}): ${stderr.slice(-500)}`));
+        if (error && !stdout.includes('"turn.completed"')) {
+          reject(new InterruptedSession(`Codex failed (${error.code ?? error.signal}): ${stderr.slice(-500)}`));
+        } else if (error) reject(error);
         else accept(stdout);
       });
-    child.stdin.on("error", reject);
+    // The exit callback can still contain a completed turn after a closed pipe.
+    child.stdin.on("error", error => { if (error.code !== "EPIPE") reject(error); });
     child.stdin.end(prompt);
   });
   const result = transcript(output);
@@ -65,7 +73,7 @@ export function readSkill(commands, name, source) {
     && item.command.includes(`${name}/SKILL.md`) && item.aggregated_output?.trim() === content);
 }
 
-export async function route(catalog, query) {
+export async function route(catalog, query, execute = session) {
   return project(async cwd => {
     for (const { name } of catalog) {
       copySkill(join("skills", name), join(cwd, ".agents/skills", name));
@@ -76,20 +84,20 @@ export async function route(catalog, query) {
 Only the project skills listed here are eligible. Use their descriptions to decide
 which one you would normally use. Do not perform the task or access external services.
 If a skill applies, run cat .agents/skills/<name>/SKILL.md as a separate command
-with enough output space for the complete file. Then reply with only its name.
+with max_output_tokens of 16000 for the complete file. Then reply with only its name.
 Otherwise reply NONE without reading any skill.
 
 ${catalog.map(s => s.name + ": " + s.description).join("\n")}
 
 Request: ${query}`;
-    const { answer, commands, metrics, sessionId } = await session(cwd, prompt, "read-only");
+    const { answer, commands, metrics, sessionId } = await execute(cwd, prompt, "read-only");
     const reads = catalog.filter(s => readSkill(commands, s.name, join(cwd, ".agents/skills", s.name)));
     const selection = answer.trim().replace(/^`|`$/g, "");
-    if (selection === "NONE") {
-      assert(!commands.some(c => c.command.includes("SKILL.md")), "Skill read despite NONE");
-    } else {
-      assert.deepEqual(reads.map(s => s.name), [selection], "Selection did not match the observed skill read");
-    }
-    return { selection, metrics, sessionId };
+    const consulted = commands.filter(c => c.command.includes("SKILL.md"));
+    const valid = selection === "NONE" ? !consulted.length :
+      reads.length === 1 && reads[0].name === selection &&
+      consulted.every(c => c.command.includes(`${selection}/SKILL.md`));
+    const violation = selection === "NONE" ? "Skill read despite NONE" : "Selection did not match the observed skill read";
+    return { selection, metrics, sessionId, ...(!valid && { violation }) };
   });
 }

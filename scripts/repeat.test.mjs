@@ -5,8 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { checkConflicts } from "./conflicts.mjs";
 import { render } from "./report.mjs";
-import { assess, verify, verifySaved } from "./quality.mjs";
-import { checkpoint, interruptions, repeat } from "./repeat.mjs";
+import { assess, verify, verifyNegatives, verifySaved } from "./quality.mjs";
+import { checkpoint, checkInterruptions, InterruptedSession, interruptions, repeat } from "./repeat.mjs";
 import { digest, routingKey } from "./routing.mjs";
 import { trialKey, variants } from "./trials.mjs";
 
@@ -33,12 +33,18 @@ test("checkpoints preserve the original answer, reject stale input and retain in
   const capture = checkpoint(dir);
   const label = "case-4-candidate-1";
   const observation = { answer: "Failed", metrics: { ms: 77 } };
-  await assert.rejects(capture(label, "one", async () => { throw new Error("Missing observed skill read"); }),
-    /Missing observed skill read/);
-  assert.deepEqual(interruptions(dir), [{ slot: label, reason: "Missing observed skill read" }]);
+  await assert.rejects(capture(label, "one", async () => { throw new InterruptedSession("Disconnected"); }),
+    /Disconnected/);
+  assert.deepEqual(interruptions(dir), [{ slot: label, reason: "Incomplete session" }]);
   await capture(label, "one", async () => observation);
   assert.deepEqual(await checkpoint(dir)(label, "one", () => assert.fail("unexpected retry")), observation);
   await assert.rejects(capture(label, "two", () => assert.fail("reused stale inputs")), /Inputs changed/);
+  const failed = "case-4-candidate-2";
+  await assert.rejects(capture(failed, "one", async () => { throw new Error("Missing observed skill read"); }),
+    /Missing observed skill read/);
+  await assert.rejects(checkpoint(dir)(failed, "one", () => assert.fail("unexpected retry")), /failed permanently/);
+  assert.equal(interruptions(dir).length, 1);
+  assert.throws(() => checkInterruptions([{ slot: failed, reason: "Missing observed skill read" }]), /Invalid interruption/);
 });
 
 // A small in-memory example makes the expected rates and deltas exact.
@@ -61,12 +67,32 @@ function example() {
     row[variant] = attempts.map(n => ({
       key: trialKey(item, {}, revisions[variant]), metrics: { ...metrics, input: variant === "candidate" ? 120 : 100 },
       answer: variant === "without" && n === 2 ? "missing" : "owners",
-      changes: {}, indexChanged: false, sessionId: digest(variant, n),
+      changes: {}, outside: [], indexChanged: false, sessionId: digest(variant, n),
     }));
   }
   const data = { suite: spec.suite, previous: spec.previous, codex: "codex-cli test", interruptions: [], routing, cases: [row] };
   return { spec, data };
 }
+
+test("completed read failures block every condition and cannot hide behind correct selections", () => {
+  const { spec, data } = example();
+  const quiet = () => {};
+  const run = data.routing.results[1][0];
+  run.violation = "Skill read despite NONE";
+  assert.throws(() => verify(spec, data, quiet), /Skill read despite NONE/);
+  delete run.violation;
+  for (const variant of variants) {
+    const failed = structuredClone(data);
+    const trial = failed.cases[0][variant][0];
+    trial.violation = variant === "without" ? "Control run consulted a skill" : "Missing observed skill read";
+    assert.throws(() => verify(spec, failed, quiet), /failed the skill read checks/);
+    assert.match(render(spec, assess(spec, failed)), new RegExp(trial.violation));
+  }
+  data.cases[0].candidate[0].outside = ["project/VERIFIED.txt"];
+  assert.throws(() => verify(spec, data, quiet), /Candidate failed/);
+  delete data.cases[0].candidate[0].outside;
+  assert.throws(() => assess(spec, data), /Missing workspace evidence/);
+});
 
 test("derive costs, precision, recall, consistency, scope and baseline deltas from individual runs", () => {
   const { spec, data } = example();
@@ -92,11 +118,14 @@ test("missing or stale markdown and invalid cost data are blocking", t => {
   const { spec, data } = example();
   spec.path = join(dir, "raw.json");
   spec.reportPath = join(dir, "report.md");
+  spec.negativesPath = join(dir, "notes.negative.json");
   const messages = [];
   const log = line => messages.push(line);
   writeFileSync(spec.path, JSON.stringify(data));
   assert.throws(() => verifySaved(spec, log), /ENOENT/);
   writeFileSync(spec.reportPath, verify(spec, JSON.parse(readFileSync(spec.path, "utf8")), log));
+  assert.throws(() => verifySaved(spec, log), /notes\.negative\.json/);
+  writeFileSync(spec.negativesPath, JSON.stringify([{ id: 1, assertion: 1, answer: "No owners" }]));
   const seen = new Set();
   verifySaved(spec, log, seen);
   assert.throws(() => verifySaved(spec, log, seen), /Reused session/);
@@ -108,6 +137,20 @@ test("missing or stale markdown and invalid cost data are blocking", t => {
   data.cases[0].previous[2].metrics.cached = 0;
   data.cases[0].previous[2].metrics.ms = 0;
   assert.throws(() => verify(spec, data), /Invalid metric/);
+});
+
+test("every grader must reject bad evidence for the specified case and assertion", () => {
+  const { spec, data } = example();
+  const bad = { id: 1, assertion: 1, answer: "Nobody assigned" };
+  verifyNegatives(spec, data, [bad]);
+  assert.throws(() => verifyNegatives(spec, data, []), /missing negative grader tests/);
+  assert.throws(() => verifyNegatives(spec, data, [{ ...bad, id: 2 }]), /Unknown negative/);
+  assert.throws(() => verifyNegatives(spec, data, [{ ...bad, assertion: 2 }]), /Unknown negative/);
+  assert.throws(() => verifyNegatives(spec, data, [{ ...bad, key: "wrong" }]), /Expected an answer/);
+  const acceptsEverything = { ...spec, grade: () => [true] };
+  assert.throws(() => verifyNegatives(acceptsEverything, data, [bad]), /Grader accepted/);
+  assert.throws(() => verifyNegatives(spec, data, [{ id: 1, assertion: 1, changes: { p: "unexpected" } }]),
+    /Grader accepted/);
 });
 
 test("a wrong peer selection reduces exact routing accuracy even when the local skill correctly stayed inactive", () => {

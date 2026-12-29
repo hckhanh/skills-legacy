@@ -70,7 +70,8 @@ export function render(spec, summary) {
     table(["Case", "Scenario", ...variants.map(v => labels[v])], spec.jobs.map(({ item }, i) =>
       [item.id, item.scenario, ...variants.map(v => summary[v].cases[i].map((result, j) => {
         if (result.ok) return "Pass";
-        const issues = result.failures.map(text => "assertion " + (item.assertions.indexOf(text) + 1));
+        const issues = result.failures.map(text => text === result.violation ? text :
+          "assertion " + (item.assertions.indexOf(text) + 1));
         if (result.unexpected.length) issues.push("outside scope");
         failures.push(`- ${labels[v]}, case ${item.id}, run ${j + 1} failed ${issues.join(", ")}.`);
         return "Fail";
