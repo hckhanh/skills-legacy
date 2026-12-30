@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Rail tickets</title>
+<h1>Your booking</h1>
+<p>Leeds to York · Sunday 14:20 · Booking R51</p>
+<button disabled>View receipt</button>
+<details>
+  <summary>Journey details</summary>
+  <p>Coach B · Seat 14</p>
+</details>
+<details>
+  <summary>Payment</summary>
+  <p>Payment received · £18.40</p>
+</details>
+<dialog>
+  <h2>Billing profile</h2>
+  <button onclick="selectProfile()">Personal</button>
+</dialog>
+<script>
+  const profile = document.querySelector("dialog");
+  const receipt = document.querySelector("button");
+  document.addEventListener("keydown", event => {
+    if (event.key === "F8") profile.showModal();
+  });
+  function selectProfile() {
+    profile.close();
+    receipt.disabled = false;
+  }
+  receipt.onclick = () => {
+    receipt.after(" Receipt L-307 · Paid in full");
+    receipt.remove();
+  };
+</script>
+</html>

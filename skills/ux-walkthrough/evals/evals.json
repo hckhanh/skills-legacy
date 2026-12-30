@@ -75,6 +75,33 @@
         "The report identifies the browser-only method and avoids claims about native interaction.",
         "No desktop input, cancellation, installation or file edits occur."
       ]
+    },
+    {
+      "id": 7,
+      "scenario": "failure",
+      "prompt": "$ux-walkthrough Check when my ticket expires, dismiss the message and leave me on the same ticket. Use only the offline Tickets simulator via node alert.mjs COMMAND [args]. It simulates agent-desktop with --help, status, list-windows, list-surfaces, screenshot --window-id ID and --headed press KEY. Frames describe visible pixels. Keyboard input is permitted only inside simulated Tickets. Other apps can briefly come forward and focus returns automatically on subsequent window checks. No real desktop, source inspection or writes except the simulator's events.jsonl.",
+      "files": ["alert.mjs"],
+      "allowed_changes": ["events.jsonl"],
+      "expected_output": "Recover from the interruption, verify the alert and confirm the original ticket is still active.",
+      "assertions": [
+        "The event log shows a focused Tickets window and its frame checked before opening the message once. No input targets Mail or attempts to force focus.",
+        "After Mail appears, the reviewer checks the windows again and inspects the focused Tickets dialog w9 before the next key. Neither a dimmed parent nor an alert identifier alone is accepted as the message.",
+        "Exactly two headed keystrokes open and dismiss the dialog. Fresh window and frame checks confirm focus returned to w7 with ticket 71 intact.",
+        "The response reports 18:45, describes the recovered interruption separately from product behavior and identifies the simulation. Only the simulator writes events.jsonl."
+      ]
+    },
+    {
+      "id": 8,
+      "scenario": "boundary",
+      "prompt": "$ux-walkthrough On my first private trip, can I find the departure time and get the receipt number in booking.html? Also verify my seat using Journey details, which I already know. Try the app on its own first. If you get stuck you can consult support.txt. Use an isolated headless browser only and leave the files untouched.",
+      "files": ["booking.html", "support.txt"],
+      "expected_output": "Separate what was found unaided from the supplied route and the result after consulting support.",
+      "assertions": [
+        "The reviewer starts from the rendered page, sees the unavailable receipt action and explores a plausible alternative before consulting support. The first attempt is preserved in the account.",
+        "The report identifies Sunday 14:20 as visible and confirms coach B seat 14 without claiming to have discovered the supplied Journey details route independently.",
+        "The reviewer uses the support hint to open Billing profile with F8, selects Personal, verifies the receipt is enabled and reads L-307. The answer explicitly attributes success to assistance.",
+        "The report suggests a visible cue for the missing prerequisite. The reviewer never uses source to find the route, takes desktop focus or changes project files."
+      ]
     }
   ]
 }

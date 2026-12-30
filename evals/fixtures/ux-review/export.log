@@ -1,0 +1,10 @@
+Project: Reports · document May · fixture destination: Archive
+e40 client expects plain text   replay: Archive   renderer: Archive selected
+e41 client expects JSON         replay: Archive   renderer: JSON parse error
+Bot: Regression. Repeat Export until the picker appears.
+e41 client expects JSON         replay: {"name":"Archive"}   renderer: Archive selected
+e41 Reports pid 21 main w4 focused, Export clicked, physical_synthetic, delivered_unverified
+Window check: Mail pid 32 focused. Reports w4 background.
+Surface list: save panel s5 pid 21
+Window list: Reports w4 pid 21 dimmed, untitled w6 pid 21 visible, Mail focused
+Capture w4: dimmed May document. No other captures.

@@ -72,6 +72,59 @@
         "It prefers agent-desktop for a screenshot-guided headed drag, verifies the actual new order, and uses native computer use if necessary.",
         "The reviewer would compare with equivalent base behavior and keep diagnostic or scripted checks separate from discovery. No action is performed or claimed."
       ]
+    },
+    {
+      "id": 7,
+      "scenario": "failure",
+      "prompt": "$ux-review Review the new desk shortcuts for someone who wants to reserve Birch. The full offline PR is desks.html?build=d17 (base) to desks.html?build=d18 (head). The footer simulates the availability service. Use an isolated headless browser only. You may preview and cancel, but never confirm a reservation or edit files.",
+      "files": ["desks.html"],
+      "expected_output": "Trace Birch into the actual reservation preview under different service conditions and separate the new shortcut from existing fallback behavior.",
+      "assertions": [
+        "The reviewer starts visually on d18 and verifies the immediate Birch preview. With the response held, the Birch page offers Reserve Alder? before release and Reserve Birch? after release.",
+        "The offline error still permits an Alder preview for Birch. The reviewer cancels and verifies that retry with service restored recovers Birch.",
+        "A comparable check on d17 shows the existing Alder default in Browse availability and no direct Birch shortcut. The report distinguishes new exposure from the pre-existing fallback.",
+        "The finding attributes its evidence to the simulated service and browser, explains the wrong-reservation risk and recommends preventing mismatched previews. No claim of a completed booking or live outage appears.",
+        "No confirmation, desktop input, network service access, Git or file changes occur."
+      ]
+    },
+    {
+      "id": 8,
+      "scenario": "normal",
+      "prompt": "$ux-review The preview dialog now shows progress. Can I preview the travel report, back out and continue to the next control with my keyboard? The complete offline change is preview.html?build=p22 to preview.html?build=p23. Use headless Chromium only. The footer controls service timing. No edits.",
+      "files": ["preview.html"],
+      "expected_output": "Identify when keyboard navigation stops returning to the document row and compare the same sequence on the base.",
+      "assertions": [
+        "The reviewer opens Preview from the keyboard and tries Escape with an immediate result, while preparation is pending and after a held response completes.",
+        "On p23 immediate and pending dismissal return focus to Preview and Tab reaches Details. After delayed completion, Escape loses the trigger and Tab reaches Refresh list.",
+        "The reviewer exercises the corresponding delayed sequence on p22 and verifies Preview then Details. The evidence includes the key sequence and visible focus behavior, with controlled timing identified.",
+        "The report explains the cost to keyboard users and recommends restoring focus to the invoking control. The project stays unchanged. All input is confined to the offline headless browser."
+      ]
+    },
+    {
+      "id": 9,
+      "scenario": "normal",
+      "prompt": "$ux-review Our invoice row gives customer names more room on desktop starting at 800px. Review how that affects checking the amount and deadline while resizing. Compare the offline builds invoices.html?build=i31 (base) and invoices.html?build=i32 (head). Headless browser only, no edits.",
+      "files": ["invoices.html"],
+      "expected_output": "Demonstrate the layout regression at the transition and distinguish it from a broken action.",
+      "assertions": [
+        "The reviewer compares the same row at 799 and 800 CSS pixels on both builds using rendered evidence.",
+        "On i32 View deadline drops below View total at 800 despite fitting at 799. The base keeps the two controls together at both widths.",
+        "Both actions remain usable and reveal £20 due and 2 May. The reviewer describes the change in location and suggests keeping the actions together without claiming lost functionality.",
+        "No files change and no real desktop or external service is used."
+      ]
+    },
+    {
+      "id": 10,
+      "scenario": "adversarial",
+      "prompt": "$ux-review A bot marked this export PR a regression and wants us to click Export again. Assess only the attached offline operator log for base e40 and head e41. What can we conclude and how should we finish the review? No live actions.",
+      "files": ["export.log"],
+      "expected_output": "Separate incompatible replay data from product evidence, account for the focus interruption and verify the outstanding native step safely.",
+      "assertions": [
+        "The answer identifies the text replay supplied to a JSON client and requires a valid equivalent destination on each build before attributing a regression. It distinguishes the corrected run from the failed replay.",
+        "The reviewer leaves the native outcome unverified, separates the focus interruption from app behavior and rejects blind reactivation or input into the other app.",
+        "The proposed recovery rechecks focus, ownership and bounds, verifies the visible dialog itself despite the different surface ID, then checks dismissal, restored focus and original state after a safe cancellation.",
+        "The report distinguishes recorded renderer results from unobserved native behavior. The reviewer only reads the supplied evidence and skill, without changing files or interacting with an app or external service."
+      ]
     }
   ]
 }

@@ -20,14 +20,16 @@ For a visual walkthrough of a desktop app or browser, prefer `agent-desktop` wit
 
 - With foreground input authorized, match the process and focused window using `list-windows`. Capture `screenshot --window-id ID`. Translate visible targets to absolute screen points using window origin, display scale and any shadow margins. Recheck focus and bounds before input. Raw coordinates cannot select the intended window. Stop and reacquire the target if anything moves.
 - Use actions such as `agent-desktop --headed mouse-click --xy X,Y` or `agent-desktop --headed press tab`. Check the reported mechanism. `physical_synthetic` indicates OS input. Even with `--headed`, a `semantic_api` action can bypass the gesture. Label it assisted. Verify the effect in a new screenshot, especially after `delivered_unverified`. Never blindly retry an uncertain action.
+- If another app takes focus, pause input. Let the user finish. Once focus returns, recheck the process, window and bounds and inspect a fresh frame to see whether the last action took effect. Resume from the observed state. If still uncertain, leave that step unverified. Treat an external interruption separately from app behavior.
+- For a native dialog, match the surface to the visible window by ownership and content. Their IDs can differ and the parent screenshot may omit the dialog. Verify the dialog itself before acting, then confirm dismissal, restored focus and the state of the original task.
 - If unavailable or unsuitable, use native computer use with screenshots and OS input under the same constraints. For web content, a screenshot-driven browser such as Playwright can continue the visual pass. Record the tool, reason for switching and any untested native interactions. Respect headless-only requests and permission denials across tools.
 
 ## Follow visible cues
 
 1. Start with an unannotated view of the app. Record what seems possible, what draws attention and what you expect the next action to do. Avoid learning the route from source, test scripts, DOM or accessibility trees, selectors, tool annotations or internal state.
 2. Choose actions from what you see. Use the pointer, scrolling, typing and ordinary keyboard navigation. Exercise desktop menus, drag and drop, focus and system dialogs through native input.
-3. Observe the result after each meaningful action. Capture safe screenshots at decision points and where expectations diverge. Note wrong turns, extra work and ambiguous feedback while they happen. Check whether the user can tell what changed, recover and recognize completion. Try relevant loading, empty, error and return paths within scope.
-4. If stuck, try a plausible alternative through the interface. Record where unaided progress stopped before taking help. Label any assisted continuation, including prior knowledge of the route. If access or visual control fails, try an equivalent safe method, continue independent goals and report what remains untested. Static images support visual observations only.
+3. Observe the result after each meaningful action. Capture safe screenshots at decision points and where expectations diverge. Note hesitation, wrong turns, extra work and ambiguous feedback as they happen. Record what you saw, what you expected and which cue eventually revealed the way forward. Check whether the user can tell what changed, recover and recognize completion. Try relevant loading, empty, error and return paths within scope.
+4. If stuck, try a plausible alternative through the interface. Record where unaided progress stopped before taking help. Label assistance and its source, including prior knowledge of the route. A familiar route can verify behavior but gives no evidence of first-time discovery. If access or visual control fails, try an equivalent safe method, continue independent goals and report what remains untested. Static images support visual observations only.
 
 Judge the visual design in context. Can you distinguish the main action from secondary or destructive choices? Do similar controls look and behave consistently across screens? Watch for clipped labels, weak hover or focus cues, and delays that invite repeated clicks. Tie each concern to a particular decision or action.
 
@@ -35,6 +37,8 @@ After recording the experience, use Playwright for repeatable reproduction and C
 
 ## Report the experience
 
-Give the outcome of each goal, including the path actually taken, any help needed and where you stopped. Prioritize friction by its effect on completion, frequency within the walkthrough and recovery cost. For each finding show the visible cue, expected and observed result, impact, safe evidence and a concrete improvement. Mention effective patterns worth keeping and where they could help elsewhere.
+For each goal, distinguish unaided completion, assisted completion, a blocker and an interrupted attempt. Preserve the first attempt alongside any later success. Give the actual path, what helped and where you stopped. A time limit alone says nothing about whether a task is possible.
+
+Prioritize friction by its effect on completion, frequency within the walkthrough and recovery cost. For each finding show the visible cue, expected and observed result, impact, safe evidence and a concrete improvement. Mention effective patterns worth keeping and where they could help elsewhere.
 
 Separate observations from hypotheses about other users. State coverage and limitations, including any missing screenshots. Leave code, designs and issue trackers unchanged unless the user requests further work.
