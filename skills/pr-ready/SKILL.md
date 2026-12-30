@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Use only when explicitly invoked as $pr-ready to take an implemented feature through independent review, fixes, a draft GitHub pull request, CI, and verified feedback until ready for review. Can resume an existing PR. Stops before merge.
+description: Use only when explicitly invoked as $pr-ready to take an implemented feature through independent code review, UX review for user-facing changes, fixes, a draft GitHub pull request, CI, and verified feedback until ready for review. Can resume an existing PR. Stops before merge.
 license: MIT
 ---
 
@@ -16,7 +16,20 @@ Use Git, the project's validation tools and authenticated GitHub access through 
 
 1. Recover the agreed behavior and limits from the conversation, spec and repository instructions. Before writing, match the worktree and outgoing commits to the intended base (including a stacked parent) and feature branch. For an existing PR, verify its number, open state, draft state, base, head repository, branch and commit. Check the push destination, especially for a fork with a same-named branch upstream. Resolve mismatches first. Never substitute a new PR for a specified closed or inaccessible one. Preserve unrelated commits, staged, unstaged and untracked work.
 2. Review the complete feature diff against its intended base. Start a **fresh, read-only reviewer subagent** with only the requirements, constraints, base and worktree or scoped diff. Ask for concrete regressions, omissions and missing tests with locations and evidence. Give it no publishing or editing role. If delegation is unavailable, perform a separate review pass yourself and disclose that independent review was unavailable.
-3. Verify each finding against the current code. Fix confirmed issues within scope, add regression coverage where appropriate, inspect the resulting diff and run the project's required checks. Re-review affected behavior until no actionable issue remains. Apply this validation to follow-up fixes too.
+3. Review the user experience alongside code review when the change affects what people see or do, including indirect changes to defaults, feedback, permissions and errors. Use the procedure below. If no journey is affected, briefly explain why.
+4. Reconcile both reviews and verify each finding against the current code and affected behavior. Fix confirmed issues within scope, add regression coverage where appropriate, inspect the resulting diff and run the project's required checks. Re-review affected behavior until no actionable issue remains. Repeat affected journeys on the revised build. Apply this validation to follow-up fixes too.
+
+### User experience review
+
+Start a separate fresh, read-only UX reviewer using `$ux-review` when installed. Give it only the verified build, user goals, constraints and safe setup. Keep the diff, routes through the UI and code review findings out of its first pass. The reviewers can work in parallel on the same unchanged revision. If delegation is unavailable, do the visual pass before inspecting implementation details where possible, then complete the code review and disclose the loss of independence.
+
+For text-only changes inspect actual rendered output. Reserve desktop tools for an affected UI. Coordinate foreground access so only one reviewer drives it. Announce the app, actions and duration before a visible launch or taking focus, allow time to respond and announce completion.
+
+For a standalone installation, follow the same essentials. Prefer `agent-desktop` for web and desktop UI. Follow project setup, check `agent-desktop status` and use disposable data. With foreground input authorized, verify the process, focus and window bounds. Use unannotated window screenshots and `--headed` keyboard or `mouse-click --xy` actions, accounting for screen scale and window shadows. Check the reported mechanism and verify each visible result before continuing. Semantic actions count as assisted. Never blindly retry `delivered_unverified`.
+
+If unavailable, use native computer use, then screenshot-guided browser input for web content, respecting the same permissions and focus limits. Disclose fallback and untested native steps. Navigate by visible cues before inspecting internals. Exercise the changed journey, relevant recovery and adjacent behavior. Avoid unauthorized lasting actions. Check suspected regressions against comparable base evidence. Use Playwright for reproduction and Chrome DevTools for diagnosis. Record impact, reproduction steps, safe screenshots or visible evidence, and proposed fixes separately from preferences.
+
+If the target is stale or a required interaction cannot be exercised, try an equivalent safe target, continue independent work and report the gap. Keep readiness pending until the affected review is verified. Include UX coverage, findings and limitations in the review report.
 
 ## Open or resume
 

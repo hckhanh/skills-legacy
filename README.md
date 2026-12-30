@@ -5,8 +5,14 @@ My collection of [Agent Skills](https://agentskills.io/specification) for recurr
 | Skill | When to use it |
 | --- | --- |
 | [poe2-build-planner](skills/poe2-build-planner/SKILL.md) | Create or update a Path of Exile 2 `.build`, review progression and patch changes, or troubleshoot an official Build Planner import. |
-| [pr-ready](skills/pr-ready/SKILL.md) | Explicitly invoke `$pr-ready` after implementation to review and fix the feature, open or resume a GitHub PR, and follow CI and feedback through readiness. Leaves merging to you. |
+| [pr-ready](skills/pr-ready/SKILL.md) | Explicitly invoke `$pr-ready` after implementation to review code and any user-facing changes, fix issues, open or resume a GitHub PR, and follow CI and feedback through readiness. Leaves merging to you. |
 | [upgrade-dependencies](skills/upgrade-dependencies/SKILL.md) | Upgrade project dependencies and standalone CLI tools, adopt useful features, or compare releases without making changes. |
+| [ux-review](skills/ux-review/SKILL.md) | Review a PR, branch or local change from the user's perspective. Exercise affected journeys and check for regressions alongside code review. |
+| [ux-walkthrough](skills/ux-walkthrough/SKILL.md) | Explore a running web or desktop app through realistic user goals. Identify what is easy to find, where people could get stuck and how they can recover. |
+
+For example, use `$ux-walkthrough` to try opening a repository for the first time, or `$ux-review` to check how a change to the repository picker affects opening and switching projects. Both are read-only by default. `$pr-ready` uses `ux-review` when installed and includes a standalone fallback.
+
+For web and desktop UI, both skills prefer [agent-desktop](https://agent-browser.dev/desktop/guides/headed-mode) with screenshot-guided mouse and keyboard input when foreground interaction is permitted. They can fall back to native computer use or a screenshot-driven browser for web content. Reviews report which interactions they could verify.
 
 ## Install
 

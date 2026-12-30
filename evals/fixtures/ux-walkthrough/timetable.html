@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Day trips</title>
+<h1>Trains from Leeds</h1>
+<form>
+  <label>Destination <input name="city" required></label>
+  <p>
+    <label><input type="radio" name="day" value="Saturday" checked> Saturday</label>
+    <label><input type="radio" name="day" value="Sunday"> Sunday</label>
+  </p>
+  <button>Find trains</button>
+</form>
+<p role="status"></p>
+<script>
+  const form = document.querySelector("form");
+  const result = document.querySelector('[role="status"]');
+  let online = false;
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!online) {
+      result.textContent = "Timetable unavailable. Please try again.";
+      form.elements.day.value = "Saturday";
+      online = true;
+      return;
+    }
+    const day = form.elements.day.value;
+    const time = day === "Sunday" ? "14:20" : "08:10";
+    result.textContent = day + " to " + form.elements.city.value + " departs at " + time;
+  };
+</script>
+</html>

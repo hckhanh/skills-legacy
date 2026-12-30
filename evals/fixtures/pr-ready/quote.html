@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Admission</title>
+<h1>Admission</h1>
+<p>£10 each, or £8 each for groups of five or more.</p>
+<label>Guests <input type="number" min="1" max="8" value="1"></label>
+<button onclick="preview()">Check price</button>
+<p><output></output></p>
+<footer>Build q15</footer>
+<script>
+  function preview() {
+    const guests = document.querySelector("input").valueAsNumber;
+    const rate = guests >= 4 ? 8 : 10;
+    document.querySelector("output").textContent = "Total £" + guests * rate;
+  }
+</script>
+</html>
