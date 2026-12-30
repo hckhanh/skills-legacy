@@ -76,7 +76,12 @@ function prepare(name, id) {
     execFileSync("git", ["init", "-q", project]);
     execFileSync("git", ["--literal-pathspecs", "add", "--", ...item.staged_files], { cwd: project });
   }
-  console.log(`Work only in ${project} using ${join(skill, "SKILL.md")}.\n\n${item.prompt}`);
+  const entry = join(skill, "SKILL.md");
+  console.log(`Work only in ${project} using ${entry}.\n\n${item.prompt}`);
+  const mentions = item.prompt.match(/\$[\w:-]+/g) ?? [];
+  if (mentions.includes(`$${name}`)) {
+    process.stdout.write(`\nSkill instructions\n${readFileSync(entry, "utf8")}`);
+  }
 }
 
 if (import.meta.main) {

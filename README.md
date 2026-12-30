@@ -74,11 +74,13 @@ Choose a case by its `id`. For example, prepare the full dependency upgrade in c
 node scripts/evals.mjs upgrade-dependencies 1
 ```
 
-The helper prints the prompt and paths to a temporary project and skill. It copies only the selected inputs, stages any files listed in `staged_files` and keeps the expected answer and assertions out of the workspace.
+The helper prints the prompt and paths to a temporary project and skill. Only an explicit mention of the selected skill (for example, `$ux-review`) adds the full `SKILL.md` to the output, once. For implicit invocations, the agent can read the description and instructions from the supplied path.
+
+The helper copies only the selected inputs, stages any files listed in `staged_files` and keeps the expected answer and assertions out of the workspace.
 
 Run the helper twice with the same case ID. Give the first set of printed instructions to a fresh agent session and keep the second project untouched as the original fixture. The [shared fixture directory](evals/fixtures/upgrade-dependencies) includes files for other cases.
 
-After the session, compare the project files and any staged content with the untouched copy. Check the agent's answer, command results and file changes against the case's `expected_output`, `assertions` and `allowed_changes`.
+After the session, compare the project files and any staged content with the untouched copy. Check the agent's answer, command results and file changes against the case's `expected_output`, `assertions` and `allowed_changes`. For assertions about sequence, check the tool calls and their results in order. If that history is missing, mark the sequence unverified.
 
 For case 1, run `npm test` in the agent's project. The [receipt project in case 6](evals/fixtures/cases/upgrade-dependencies/6) starts with a failing `node --test` and requires a compatibility fix. Both projects use local packages.
 
