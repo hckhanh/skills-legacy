@@ -11,7 +11,7 @@ Review only by default. Report findings to the caller. Leave files, the Git inde
 ## Identify what users will experience
 
 - Establish the intended outcome, constraints and actual change range. Use Git and, for a PR, the host or supplied snapshot to verify the base and head, including the correct fork or stacked parent. For local work distinguish staged, unstaged and untracked inputs. Respect narrower selections. Verify the running target includes the selected changes without contamination from other work.
-- Map affected behavior to realistic goals and adjacent paths. Include indirect effects such as changes to permissions, latency, defaults, errors or shared controls. Before ruling out a user-visible effect, verify that conclusion against the scoped diff. Explain the evidence if no UX pass applies. Avoid a product-wide audit.
+- Map affected behavior to realistic goals and adjacent paths. When the caller narrows the review to a task, exercise that task first. Include indirect effects such as changes to permissions, latency, defaults, errors or shared controls. Before ruling out a user-visible effect, verify that conclusion against the scoped diff. Explain the evidence if no UX pass applies. Avoid a product-wide audit.
 - Keep the first encounter independent. Use requirements and change metadata for scoping and defer implementation details until after the visual pass. If a coordinator already knows the code, have a fresh read-only reviewer exercise the build when delegation is permitted. Supply only the target, setup, goals, constraints and safe data. Withhold navigation hints, the diff and suspected findings. If independence is unavailable, separate the passes and disclose prior knowledge.
 
 ## Choose input for the visual pass
@@ -39,6 +39,8 @@ If the build is stale, the app cannot run or visual access fails, try an equival
 
 ## Report to the caller
 
+In a focused review, report an adjacent finding only if it affects the requested outcome or the caller explicitly included that path. Explain the connection. Omit unrelated observations even when they come from the same changed file or screen.
+
 Lead with findings ordered by severity. For each, give the affected task, reproduction steps, expected and observed behavior, user impact, comparison evidence and a concrete recommendation. Say which parts you observed directly, reproduced under controlled conditions (such as a simulated delay), or inferred from source. Include redacted screenshots when permitted or precise visible evidence and the capture limitation. Separate observed behavior from hypotheses about users.
 
-Identify the reviewed revision or local scope, environment, journeys completed and remaining gaps. Distinguish blockers from optional refinements and unrelated issues. When nothing warrants a change, state what was verified and where uncertainty remains.
+Identify the reviewed revision or local scope, environment, journeys completed and remaining gaps. Distinguish blockers from optional refinements. When nothing warrants a change, state what was verified and where uncertainty remains.
