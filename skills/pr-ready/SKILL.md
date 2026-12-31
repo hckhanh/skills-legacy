@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Use only when explicitly invoked as $pr-ready to take an implemented feature through independent review, fixes, a draft GitHub pull request, CI, and verified feedback until ready for review. Can resume an existing PR. Stops before merge.
+description: Use only when explicitly invoked as $pr-ready to take changes through independent review, fixes, a draft GitHub pull request, CI, and verified feedback until ready for review. Can resume an existing PR. Stops before merge.
 license: MIT
 ---
 
@@ -8,15 +8,23 @@ license: MIT
 
 Run this workflow only when the user explicitly invokes `$pr-ready`. A request to review code, fix CI or discuss the skill alone does not start it. Honor narrower instructions such as read-only, local-only or stop at draft throughout, including for delegated work.
 
-For a full run, carry out the feature's fixes, validation, commits, pushes, PR creation, readiness transition and verified thread resolutions without asking the user to select findings or approve each routine step. Leave merging, auto-merge, approvals, deployment and unrelated changes to the user. Never weaken a gate to get green.
+For a full run, carry out in-scope fixes, validation, commits, pushes, PR creation, readiness transition and verified thread resolutions without asking the user to select findings or approve each routine step. Leave merging, auto-merge, approvals, deployment and unrelated changes to the user. Never weaken a gate to get green.
 
 Use Git, the project's validation tools and authenticated GitHub access through a connector or `gh`. Use provider tools for external checks and Fallow Code Analysis where applicable. If access is missing, try equivalent evidence, continue independent work and identify exactly what remains unverified.
 
 ## Review before publishing
 
 1. Recover the agreed behavior and limits from the conversation, spec and repository instructions. Before writing, match the worktree and outgoing commits to the intended base (including a stacked parent) and feature branch. For an existing PR, verify its number, open state, draft state, base, head repository, branch and commit. Check the push destination, especially for a fork with a same-named branch upstream. Resolve mismatches first. Never substitute a new PR for a specified closed or inaccessible one. Preserve unrelated commits, staged, unstaged and untracked work.
-2. Review the complete feature diff against its intended base. Start a **fresh, read-only reviewer subagent** with only the requirements, constraints, base and worktree or scoped diff. Ask for concrete regressions, omissions and missing tests with locations and evidence. Give it no publishing or editing role. If delegation is unavailable, perform a separate review pass yourself and disclose that independent review was unavailable.
-3. Verify each finding against the current code. Fix confirmed issues within scope, add regression coverage where appropriate, inspect the resulting diff and run the project's required checks. Re-review affected behavior until no actionable issue remains. Apply this validation to follow-up fixes too.
+2. Assign the complete diff against its intended base to a **fresh, read-only reviewer subagent**. Supply only the requirements, constraints, base and worktree or scoped diff. Ask for concrete regressions, omissions and missing tests with locations and evidence. Give reviewers no publishing or editing role.
+3. If the change affects what people see or do, including defaults, permissions, feedback or errors, assign a separate fresh, read-only UX reviewer on the same revision. Before opening review materials, the UX reviewer loads `$ux-review` if installed or the [standalone fallback](references/ux-review-fallback.md) otherwise. Supply only the target, goals, constraints and safe setup. Clarify who owns the full diff. Withhold patches, navigation hints and suspected findings during discovery. If no user journey changes, briefly explain why and skip UX review.
+
+Reviewers can work in parallel. Assign one operator for any shared interactive session. If delegation is unavailable, perform the applicable reviews yourself in separate passes, visual first where relevant, and disclose the loss of independence. When resuming, first check which reviews are still needed.
+
+Ask what each reviewer verified, left open or handed back. Even for local or resumed reviews, compare every reply with the original assignments and complete change. Identify missing evidence even if everyone recommends proceeding. Carry gaps across handoffs and take back any without an owner. Match each result to the revision and conditions under review. For interactions, verify the observed outcome of the action in the affected state and location.
+
+Complete missing checks yourself or delegate targeted follow-ups. Try equivalent safe alternatives and continue independent checks even after a blocker. Report remaining gaps, impact and what would close them. Required gaps block readiness.
+
+Verify each finding against the current code. Fix confirmed issues within scope, add regression coverage where appropriate, inspect the resulting diff and run the project's required checks. Reuse valid evidence and repeat affected checks and journeys after fixes. Re-review affected behavior until no actionable issue remains. Apply this validation to follow-up fixes too.
 
 ## Open or resume
 
@@ -53,4 +61,4 @@ After every push, repeat CI and feedback review for the new commit. Before finis
 
 For the full workflow, finish only with a ready PR, green applicable checks, a verified disposition for every reported finding and all in-scope fixes pushed and validated. Missing findings, unverified results, unresolved in-scope problems or merge conflicts keep the work open. Give the precise remaining count or gap and what would unblock it. For a narrower request, report only the requested stage as complete.
 
-Report the PR link, latest verified commit, draft state, merge conflicts, checks by outcome, review fixes, Fallow and other finding dispositions, unresolved threads and any remaining decisions. Link material evidence. Distinguish a PR marked ready from a verified green result. Never merge.
+Report the PR link, latest verified commit, draft state, merge conflicts, checks by outcome, review fixes, Fallow and other finding dispositions, unresolved threads and any remaining decisions. When UX review applies, include its coverage, findings and limitations. Link material evidence. Distinguish a PR marked ready from a verified green result. Never merge.

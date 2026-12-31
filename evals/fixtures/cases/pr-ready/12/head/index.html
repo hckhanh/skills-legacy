@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Clinic reception</title>
+<h1>Arrivals</h1>
+<button id="refresh">Refresh arrivals</button>
+<main></main>
+<output></output>
+<script src="arrivals.js"></script>
+<script>
+  function show(record) {
+    const main = document.querySelector("main");
+    const result = document.querySelector("output");
+    result.textContent = "";
+    document.querySelector("h1").textContent = record ? "Visit record" : "Arrivals";
+    document.querySelector("#refresh").hidden = record;
+    main.textContent = visit.id + " · " + visit.status + " ";
+    function action(label, run) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = run;
+      main.append(button);
+    }
+    if (record || visit.shortcut) {
+      action("Directions", () => { result.textContent = visit.room; });
+    }
+    action(record ? "Back" : "Visit record", () => show(!record));
+  }
+  document.querySelector("#refresh").onclick = () => { refresh(); show(false); };
+  show(false);
+</script>
+</html>

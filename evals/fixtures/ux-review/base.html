@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Team directory</title>
+<h1>Members</h1>
+<section>
+  <label><input type="checkbox" onchange="document.querySelector('li:last-child').hidden = this.checked"> Editors only</label>
+  <ul>
+    <li>Mira · Editor <button onclick="showProfile('Mira')">View profile</button></li>
+    <li>Jules · Reader <button onclick="showProfile('Jules')">View profile</button></li>
+  </ul>
+</section>
+<article hidden>
+  <h2></h2>
+  <button onclick="showProfile('')">Back to members</button>
+</article>
+<footer>Build b21</footer>
+<script>
+  function showProfile(name) {
+    document.querySelector("section").hidden = Boolean(name);
+    document.querySelector("article").hidden = !name;
+    document.querySelector("h2").textContent = name;
+  }
+</script>
+</html>

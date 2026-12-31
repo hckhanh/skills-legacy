@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Order pickup</title>
+<h1>Find your pickup desk</h1>
+<form onsubmit="event.preventDefault()">
+  <label>Collection code <input id="code" required></label>
+  <button type="button" onclick="lookup()">Find desk</button>
+</form>
+<p><output id="result" for="code"></output></p>
+<script>
+  function lookup() {
+    const code = document.getElementById("code").value.trim();
+    document.getElementById("result").textContent =
+      code === "K42" ? "West desk" : "Check your collection code and try again.";
+  }
+</script>
+</html>

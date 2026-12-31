@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor Film Festival</title>
+<style>
+  body { margin: 24px; font: 16px system-ui; color: #19283c; }
+  nav, section, article, .actions { display: flex; flex-wrap: wrap; gap: 24px; }
+  aside { width: 136px; }
+  main { flex: 1 1 280px; container: listings / inline-size; }
+  article { align-items: center; justify-content: space-between; padding: 12px 0; border-block: 1px solid #bdc7d3; }
+  .actions { width: 240px; gap: 8px; justify-content: flex-end; }
+  button { width: 72px; height: 32px; }
+  @container listings (min-width: 720px) {
+    .picks .actions { width: 256px; }
+    .programme .actions { width: 35%; }
+    .venue .actions { width: 30%; }
+  }
+</style>
+<nav>
+  <a href="?view=picks">My picks</a>
+  <a href="?view=programme">Programme</a>
+  <a href="?view=venue">By venue</a>
+</nav>
+<h1></h1>
+<section>
+  <aside>Riverside Cinema<br>12 Wharf Road</aside>
+  <main>
+    <article>
+      <strong>Night Ferry</strong>
+      <div class="actions"></div>
+    </article>
+    <p role="status"></p>
+  </main>
+</section>
+<script>
+  const view = new URLSearchParams(location.search).get("view") || "picks";
+  document.querySelector("section").className = view;
+  document.querySelector("aside").hidden = view !== "venue";
+  document.querySelector("h1").textContent = document.querySelector('a[href="?view=' + view + '"]').textContent;
+</script>
+<script src="actions.js"></script>
+</html>

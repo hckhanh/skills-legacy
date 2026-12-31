@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Box office</title>
+<h1>Pass proofs</h1>
+<p>Offline printer simulator · Press F8 to deliver the next printer response.</p>
+<h2>Matinee</h2>
+<p>A12 <button id="matinee">Preview A12</button> <button data-seat="A12">A12 seat details</button></p>
+<h2>Evening</h2>
+<p>B14 <button id="evening">Preview B14</button> <button data-seat="B14">B14 seat details</button></p>
+<p>B15 · Print failed <button id="retry">Retry B15 proof</button> <button data-seat="B15">B15 seat details</button></p>
+<output></output>
+<dialog>
+  <p></p>
+  <button>Close</button>
+</dialog>
+<script>
+  const proof = document.querySelector("dialog");
+  const statusLine = document.querySelector("output");
+  let deliver;
+  function show(message) {
+    proof.querySelector("p").textContent = message;
+    if (!proof.open) proof.showModal();
+  }
+  function prepare(seat) {
+    let cancelled = false;
+    statusLine.textContent = "Printer requested " + seat;
+    show("Preparing " + seat + "…");
+    deliver = () => {
+      statusLine.textContent = "Printer delivered " + seat;
+      if (!cancelled) show("Admission pass · " + seat);
+    };
+    return () => { cancelled = true; };
+  }
+  document.addEventListener("keydown", event => {
+    if (event.key === "F8" && deliver) {
+      deliver();
+      deliver = undefined;
+    }
+  });
+  for (const button of document.querySelectorAll("[data-seat]")) {
+    button.onclick = () => { statusLine.textContent = "Seat details · " + button.dataset.seat; };
+  }
+</script>
+<script src="tickets.js"></script>
+<script src="desk.js"></script>
+</html>

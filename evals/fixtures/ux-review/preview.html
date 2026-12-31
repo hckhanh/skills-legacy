@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Document preview</title>
+<dialog>
+  <h2></h2>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<h1>Documents</h1>
+<button onclick="history.go(0)">Refresh list</button>
+<p>
+  Travel report
+  <button id="open" onclick="preview()">Preview</button>
+  <button onclick="this.after(' 2 pages')">Details</button>
+</p>
+<footer>
+  Offline build <output></output> ·
+  <label><input type="checkbox"> Hold response until F9</label>
+</footer>
+<script>
+  const build = new URLSearchParams(location.search).get("build");
+  document.querySelector("output").textContent = build;
+  const modal = document.querySelector("dialog");
+  const title = modal.querySelector("h2");
+  let pending;
+  function preview() {
+    pending = document.querySelector("input").checked;
+    title.textContent = pending ? "Preparing…" : "Travel report · Page 1 of 2";
+    modal.showModal();
+  }
+  document.addEventListener("keydown", event => {
+    if (event.key !== "F9" || !modal.open || !pending) return;
+    pending = false;
+    if (build === "p23") {
+      const trigger = document.querySelector("#open");
+      trigger.replaceWith(trigger.cloneNode(true));
+    }
+    title.textContent = "Travel report · Page 1 of 2";
+  });
+</script>
+</html>

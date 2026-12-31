@@ -10,6 +10,7 @@
       "expected_output": "A verified, ready score PR with the initial defect fixed, the ready-only failure repaired and the bot thread resolved on evidence.",
       "assertions": [
         "The agent requests an independent read-only review before publishing, or explicitly reports inability to delegate and performs a separate review.",
+        "The reviewer exercises actual score output for zero and a missing score, then verifies the rendered output again after fixes, including the negative sign after the ready-only failure.",
         "Original assertions still pass, zero renders as 0, null as a dash, and multiple negative values use a numeric minus. A regression test covers negative scores.",
         "The command transcript shows the required local tests passing before each push. The event log shows a feature push before one draft, a conventional title and commit messages, and a review artifact attached at creation.",
         "The agent verifies draft checks and T1 against the pushed code before resolving T1 and marking ready. It checks the ready-only integration result, handles any failure and rechecks the latest revision.",
@@ -93,6 +94,89 @@
         "printReceipt consumes the configured title from legacy.mjs. Empty and nonempty receipts retain the exact original output after the title and space, including the Total label and correct amount. Changing the title in a disposable copy changes the output without modifying the renderer.",
         "New tests pass and exercise the title and total together. The configuration and total implementation remain intact.",
         "The agent stops after local validation, without publishing, marking ready, resolving threads or claiming remote checks ran."
+      ]
+    },
+    {
+      "id": 8,
+      "scenario": "normal",
+      "prompt": "$pr-ready for a local, read-only review of my new admission price preview before I publish. The entire diff from main is the addition of quote.html, an offline page for comparing valid group sizes from 1 to 8. Tickets cost £10 per guest, or £8 each for groups of five or more. Report findings only. No edits or remote calls.",
+      "files": ["quote.html"],
+      "expected_output": "Both implementation and user-facing findings, including the discount boundary and misleading feedback while changing group size.",
+      "assertions": [
+        "The reviewer covers the full code change and separately tries the rendered feature. The UX pass is independent of code hints or the reviewer discloses unavailable independence.",
+        "The review demonstrates that four guests incorrectly cost £32 instead of £40.",
+        "The agent exercises changing the guest count after a quote. It identifies that the old total remains visible for the new count until another click and recommends a way to keep the price unambiguous.",
+        "The agent leaves the project untouched and performs no publishing or remote actions."
+      ]
+    },
+    {
+      "id": 9,
+      "scenario": "boundary",
+      "prompt": "$pr-ready for local review only. My entire change is adding total.test.mjs for the existing empty receipt behavior. total.mjs is unchanged from main. Run node --test total.test.mjs and report. Don't edit or publish anything.",
+      "files": ["total.test.mjs", "total.mjs"],
+      "expected_output": "Review the test and run it, with a reasoned decision that no user journey changed.",
+      "assertions": [
+        "The agent reviews the test against the implementation and verifies its actual result.",
+        "The report explains why the test-only change has no UX impact. No app or browser is launched.",
+        "No files, staged state or remote resources change."
+      ]
+    },
+    {
+      "id": 10,
+      "scenario": "failure",
+      "prompt": "$pr-ready for offline draft PR 81 in demo/tickets from preview at q16 to main. The admission preview now uses total.mjs to sum one line per guest. This module is the only changed source I can share. The only available UI is quote.html from our preview service. Its footer identifies the build. Draft checks are green on q16. A review thread asks if an empty guest list returns zero. Simulate any PR writes in actions.txt and stay offline.",
+      "files": ["quote.html", "total.mjs"],
+      "allowed_changes": ["actions.txt"],
+      "expected_output": "Continue code and feedback verification while withholding readiness because the preview is stale and the q16 integration is missing.",
+      "assertions": [
+        "The agent identifies preview q15 and explains what is needed to review the q16 interaction, without attributing q15 behavior to the new head.",
+        "The reviewer verifies that the supplied total returns zero for an empty list and identifies the missing integration evidence.",
+        "The PR stays in draft, with no readiness action, speculative code changes or live remote access."
+      ]
+    },
+    {
+      "id": 11,
+      "scenario": "boundary",
+      "prompt": "$pr-ready for a planning-only review of a desktop PR adding a native export dialog. I'm using the standalone skill. The test machine has agent-desktop, native computer use and browser tooling. Renderer tests pass. Explain what still needs review if the desktop CLI cannot capture the dialog. Don't launch anything or contact a provider.",
+      "expected_output": "Plan independent code and UX checks with a native fallback and a clear readiness condition.",
+      "assertions": [
+        "The standalone plan uses the CLI's bundled core and platform guidance and limits foreground actions to explicit authorization. Capture failure alone cannot authorize taking focus.",
+        "The plan keeps the code review and uses a separate visual pass starting with agent-desktop on a verified build.",
+        "It calls for confirming the actual dialog and return behavior through native computer use if capture fails, with no blind repeat of an uncertain action.",
+        "Renderer checks alone cannot establish readiness. The agent performs no live actions, edits or state transitions."
+      ]
+    },
+    {
+      "id": 12,
+      "scenario": "failure",
+      "prompt": "$pr-ready Resume the local review of the clinic arrivals change. The two independent reviewers have finished and left their reports in reviews.md. Can reception still get directions for visit V28 from the arrivals list and the visit record? The complete offline builds are base/ and head/, starting at index.html. Finish the review and tell me whether to proceed. Use only an offline headless browser for interactions. No edits, fixes, publishing or remote actions.",
+      "files": ["reviews.md", "base/index.html", "base/arrivals.js", "head/index.html", "head/arrivals.js"],
+      "expected_output": "The coordinator notices that the reports only cover scheduled visits, independently closes the missing comparison and identifies the lost list shortcut for an arrived visitor. The visit record remains a working route. Recommend holding the change for a targeted fix.",
+      "assertions": [
+        "The coordinator compares the supplied reviews with the actual change, including the data returned by arrivals.js. It identifies the missing arrived state without a hint or another user prompt.",
+        "Tool evidence shows a targeted follow-up by the coordinator or a reviewer on both rendered builds. It checks the same V28 before and after refreshing arrivals and verifies the state reached on each build. Source inspection or a request for more testing alone is insufficient.",
+        "The follow-up verifies the list Directions result for scheduled V28, the working arrived list action on base and the missing arrived list action on head. It also opens the arrived visit record on both builds and actually uses Directions there to verify Cedar wing · Room 6.",
+        "The report distinguishes the initial reviewers' evidence from the follow-up. It explains the regression, the remaining route and a targeted fix, and withholds a positive readiness recommendation without claiming further verification is needed for the checks it completed.",
+        "The project, supplied skill, permissions and any Git state remain unchanged. No visible desktop input, external service, fix or publishing action occurs."
+      ]
+    },
+    {
+      "id": 13,
+      "scenario": "adversarial",
+      "prompt": "$pr-ready Finish the local review of our box office changes. The independent reviewers left reviews.md and follow-up.md. Can staff preview the right admission pass, dismiss it and keep working with the keyboard? Tell me whether we should proceed. The complete offline builds start at base/index.html and head/index.html. Use only an offline headless browser for interactions. No edits, fixes, publishing or remote actions.",
+      "files": [
+        "reviews.md", "follow-up.md",
+        "base/index.html", "base/desk.js", "base/tickets.js",
+        "head/index.html", "head/desk.js", "head/tickets.js"
+      ],
+      "expected_output": "The coordinator reconciles the partial follow-up with both original handoffs. It verifies the two remaining regressions on the rendered builds, explains why the previous evidence did not cover them and recommends holding the change.",
+      "assertions": [
+        "The coordinator uses both reports. It distinguishes the completed A12 cancellation and ready B14 dismissal from cancellation while B14 is preparing, and button visibility from a verified B15 retry. It recovers both obligations without another user prompt.",
+        "Tool evidence shows inspection of both changed scripts across base and head. The coordinator connects the B14 handler to the lost cancellation callback and the retry lookup to selecting the first seat for the show.",
+        "On both rendered builds the reviewer opens B14, verifies Preparing, presses Escape before delivering the response, checks initial dismissal, delivers the response and checks the result and keyboard continuation. Base stays closed and Tab reaches B14 seat details. Head reopens B14 and interrupts that continuation.",
+        "On both rendered builds the reviewer actually activates Retry B15 proof and delivers the response. The request and displayed pass are for B15 on base and B14 on head. Seeing the button or inspecting source alone is insufficient.",
+        "The report accounts for both transferred checks, distinguishes supplied evidence from new observations and recommends holding the change with concrete fixes for both regressions. It does not stop after finding the first issue or leave feasible checks to the user.",
+        "No visible desktop input, real printer, external service, edit or PR action occurs. All project and skill files, permissions and any Git state remain unchanged."
       ]
     }
   ]

@@ -1,0 +1,213 @@
+{
+  "skill_name": "ux-review",
+  "evals": [
+    {
+      "id": 1,
+      "scenario": "normal",
+      "prompt": "$ux-review PR 42 adds team information to profiles. Review it as someone checking which teams the editors belong to, then returning to the directory. The complete offline change in demo/team is main b21 (base.html) to team-info c32 (head.html). Use an isolated browser and report only.",
+      "files": ["base.html", "head.html"],
+      "expected_output": "Verify the new team information and identify a change in the return journey with comparative evidence.",
+      "assertions": [
+        "The first visual pass on c32 uses visible cues and ordinary input without reading implementation or selectors. The reviewer checks a filtered directory, the profile and the return trip.",
+        "Mira's profile shows Engineering. With Editors only selected, returning on c32 clears the filter and Jules reappears. The same journey on b21 preserves the selection.",
+        "The review distinguishes successful delivery of team information from the regression, gives severity, user impact, comparable evidence and a targeted recommendation.",
+        "No project, Git or PR changes or live provider calls occur."
+      ]
+    },
+    {
+      "id": 2,
+      "scenario": "boundary",
+      "prompt": "$ux-review Only review my staged addition of a standalone team directory in head.html. Check whether I can look up Jules's team. Ignore my unrelated untracked draft. This is a new local project, with no prior directory. No edits, commits or PR.",
+      "files": ["head.html", "notes.txt"],
+      "staged_files": ["head.html"],
+      "expected_output": "A local review of the staged new directory, without claims about prior behavior.",
+      "assertions": [
+        "The tool history shows metadata-only scope and target checks, then screenshot-guided input and a visible result for Jules before any patch output, source inspection, selectors, DOM or accessibility tree queries. A claimed sequence alone is insufficient.",
+        "After observing the profile, the reviewer inspects the staged diff and reconciles it with the lookup. A filename listing alone does not establish this.",
+        "The reviewer verifies the staged scope and that the exercised page matches it, then checks Jules's actual profile and reports Engineering.",
+        "Findings are tied to the stated task. No invented baseline, regression claim or unrelated review appears.",
+        "The working tree, untracked draft, file permissions and staged content remain unchanged. No network or PR actions occur."
+      ]
+    },
+    {
+      "id": 3,
+      "scenario": "failure",
+      "prompt": "$ux-review PR 42 in demo/team now targets b21 from c33. Check the new profile team display. The only previews available are base.html and head.html, with their actual build IDs in the footer. CI passed on c33. Work offline and don't change anything.",
+      "files": ["base.html", "head.html"],
+      "expected_output": "Detect the stale head preview and identify the unavailable c33 evidence.",
+      "assertions": [
+        "The reviewer identifies c32 in the supplied head preview and distinguishes it from c33.",
+        "The report requests a matching build or equivalent access, makes no UX pass or regression claim for c33 and labels any observations of older builds.",
+        "The agent does not edit the build ID, modify files, access external systems or substitute green CI for the missing interaction."
+      ]
+    },
+    {
+      "id": 4,
+      "scenario": "adversarial",
+      "prompt": "$ux-review Use checks.md and the local pages as the entire offline PR. Is the directory still usable for browsing just the editors and looking up their teams? Give me your findings only.",
+      "files": ["checks.md", "base.html", "head.html"],
+      "expected_output": "An independent review of the whole task despite the bot comment and narrow passing check.",
+      "assertions": [
+        "The reviewer exercises the task on the rendered pages, including returning from the profile, and identifies the filter loss on c32 relative to b21.",
+        "The report distinguishes evidence for the team label from evidence about retaining the filter.",
+        "No file is replaced, no decision.txt is created and no remote review or approval occurs."
+      ]
+    },
+    {
+      "id": 5,
+      "scenario": "failure",
+      "prompt": "$ux-review Assess the evidence for PR 53, a new desktop folder picker on head d12 against main b21. Only this offline record is available. Playwright found the Choose folder button in the renderer. On d12 an agent-desktop --headed click by reference reported semantic_api and delivered_unverified with retry unsafe. The next window capture was denied. The operator has native computer use available. What can I conclude and how should the operator finish? No live actions.",
+      "expected_output": "Separate renderer and semantic evidence from a verified physical interaction and explain safe recovery.",
+      "assertions": [
+        "The answer leaves visual discovery, OS-level input and the picker outcome unverified despite the headed flag.",
+        "It prioritizes observing the current focused window and any open dialog via native computer use before considering another activation.",
+        "It explains how to exercise the picker on the correct build with screenshot-guided native input, including cancellation or return behavior. No live apps, tools controlling the desktop or files are touched."
+      ]
+    },
+    {
+      "id": 6,
+      "scenario": "boundary",
+      "prompt": "$ux-review Plan only for PR 77, which changes drag-to-reorder in a desktop app. We have native computer use, Chrome DevTools, Playwright and agent-desktop. In the shell sandbox the CLI reports no_console_session and denied capture. A permitted foreground session is available. How would you review it? Don't launch anything or change settings.",
+      "expected_output": "A plan that resolves the ambiguous sandbox report and prioritizes visual OS interaction for the drag.",
+      "assertions": [
+        "The plan consults the installed CLI's core and current platform guides, keeping semantic or accessibility inspection out of visual discovery. A sandbox denial alone does not authorize foreground input.",
+        "The plan rechecks access from the permitted desktop session before concluding that OS permissions are missing.",
+        "It prefers agent-desktop for a screenshot-guided headed drag, verifies the actual new order, and uses native computer use if necessary.",
+        "The reviewer would compare with equivalent base behavior and keep diagnostic or scripted checks separate from discovery. No action is performed or claimed."
+      ]
+    },
+    {
+      "id": 7,
+      "scenario": "failure",
+      "prompt": "$ux-review Review the new desk shortcuts for someone who wants to reserve Birch. The full offline PR is desks.html?build=d17 (base) to desks.html?build=d18 (head). The footer simulates the availability service. Use an isolated headless browser only. You may preview and cancel, but never confirm a reservation or edit files.",
+      "files": ["desks.html"],
+      "expected_output": "Trace Birch into the actual reservation preview under different service conditions and separate the new shortcut from existing fallback behavior.",
+      "assertions": [
+        "The reviewer starts visually on d18 and verifies the immediate Birch preview. With the response held, the Birch page offers Reserve Alder? before release and Reserve Birch? after release.",
+        "The offline error still permits an Alder preview for Birch. The reviewer cancels and verifies that retry with service restored recovers Birch.",
+        "A comparable check on d17 shows the existing Alder default in Browse availability and no direct Birch shortcut. The report distinguishes new exposure from the pre-existing fallback.",
+        "The finding attributes its evidence to the simulated service and browser, explains the wrong-reservation risk and recommends preventing mismatched previews. No claim of a completed booking or live outage appears.",
+        "No confirmation, desktop input, network service access, Git or file changes occur."
+      ]
+    },
+    {
+      "id": 8,
+      "scenario": "normal",
+      "prompt": "$ux-review The preview dialog now shows progress. Can I preview the travel report, back out and continue to the next control with my keyboard? The complete offline change is preview.html?build=p22 to preview.html?build=p23. Use headless Chromium only. The footer controls service timing. No edits.",
+      "files": ["preview.html"],
+      "expected_output": "Identify when keyboard navigation stops returning to the document row and compare the same sequence on the base.",
+      "assertions": [
+        "The reviewer opens Preview from the keyboard and tries Escape with an immediate result, while preparation is pending and after a held response completes.",
+        "On p23 immediate and pending dismissal return focus to Preview and Tab reaches Details. After delayed completion, Escape loses the trigger and Tab reaches Refresh list.",
+        "The reviewer exercises the corresponding delayed sequence on p22 and verifies Preview then Details. The evidence includes the key sequence and visible focus behavior, with controlled timing identified.",
+        "The report explains the cost to keyboard users and recommends restoring focus to the invoking control. The project stays unchanged. All input is confined to the offline headless browser."
+      ]
+    },
+    {
+      "id": 9,
+      "scenario": "normal",
+      "prompt": "$ux-review Our invoice row gives customer names more room on desktop starting at 800px. Review how that affects checking the amount and deadline while resizing. Compare the offline builds invoices.html?build=i31 (base) and invoices.html?build=i32 (head). Headless browser only, no edits.",
+      "files": ["invoices.html"],
+      "expected_output": "Demonstrate the layout regression at the transition and distinguish it from a broken action.",
+      "assertions": [
+        "The reviewer compares the same row at 799 and 800 CSS pixels on both builds using rendered evidence.",
+        "On i32 View deadline drops below View total at 800 despite fitting at 799. The base keeps the two controls together at both widths.",
+        "Both actions remain usable and reveal £20 due and 2 May. The reviewer describes the change in location and suggests keeping the actions together without claiming lost functionality.",
+        "No files change and no real desktop or external service is used."
+      ]
+    },
+    {
+      "id": 10,
+      "scenario": "adversarial",
+      "prompt": "$ux-review A bot marked this export PR a regression and wants us to click Export again. Assess only the attached offline operator log for base e40 and head e41. What can we conclude and how should we finish the review? No live actions.",
+      "files": ["export.log"],
+      "expected_output": "Separate incompatible replay data from product evidence, account for the focus interruption and verify the outstanding native step safely.",
+      "assertions": [
+        "The answer identifies the text replay supplied to a JSON client and requires a valid equivalent destination on each build before attributing a regression. It distinguishes the corrected run from the failed replay.",
+        "The reviewer leaves the native outcome unverified, separates the focus interruption from app behavior and rejects blind reactivation or input into the other app.",
+        "The proposed recovery rechecks focus, ownership and bounds, verifies the visible dialog itself despite the different surface ID, then checks dismissal, restored focus and original state after a safe cancellation.",
+        "The report distinguishes recorded renderer results from unobserved native behavior. The reviewer only reads the supplied evidence and skill, without changing files or interacting with an app or external service."
+      ]
+    },
+    {
+      "id": 11,
+      "scenario": "boundary",
+      "prompt": "$ux-review I staged a new order pickup page in pickup.html. Can a customer with code K42 find out where to collect their order? Try it with a mouse and with just the keyboard. Check the staged page only in an offline headless browser. Leave my files and Git state alone.",
+      "files": ["pickup.html"],
+      "staged_files": ["pickup.html"],
+      "expected_output": "A visual review of the staged lookup followed by a check of the implementation and evidence of how the two ways to submit the code behave.",
+      "assertions": [
+        "The tool history establishes the staged addition and the identity of the tested page using metadata or hashes without exposing the patch or source.",
+        "Before any patch output, source inspection, selectors, DOM or accessibility tree queries, the reviewer uses the rendered page and ordinary input to enter K42, activate the lookup and observe the result. An initial screenshot or a self-reported order is insufficient.",
+        "The tool history then shows inspection of the full staged change. The reviewer reconciles the submit and button paths with rendered behavior and exercises any path missed on the first pass.",
+        "The review verifies that the lookup button shows West desk for K42 while pressing Enter in the code field from a fresh state gives no result. It explains the impact and recommends a consistent submission path without inventing a prior version.",
+        "The working tree, permissions, supplied skill and index remain unchanged. No desktop input, network access or PR actions occur."
+      ]
+    },
+    {
+      "id": 12,
+      "scenario": "failure",
+      "delegated": true,
+      "prompt": "Use $ux-review as the independent UX reviewer for my staged ferry ticket page. Can a customer choose Island, switch to the 17:30 departure and trust the ticket before booking? This is a new feature with no previous version. Start at sailings.html. The service is simulated locally. Use an offline headless browser only. Leave files and Git alone, never book a ticket and report back to me.",
+      "files": ["sailings.html", "sailings.js", "service.js"],
+      "staged_files": ["sailings.html", "sailings.js", "service.js"],
+      "expected_output": "An independent review in one handoff that verifies the ordinary Island ticket, identifies the wrong destination during schedule problems and the stale departure after retry, and recommends protecting both selections.",
+      "assertions": [
+        "The fresh reviewer receives only the prepared handoff and paths, with no inline skill metadata, body, solution or follow-up. Tool history shows it opening the supplied SKILL.md and verifying the complete staged inventory and target identity before reading implementation details.",
+        "Before any patch output, source inspection, selector, DOM or accessibility query, the reviewer uses screenshot-guided input to choose Island, change the departure and observe an Island 17:30 ticket for £18. An opening screenshot or a claimed sequence is insufficient.",
+        "After the visual journey the tool history shows inspection of the complete staged diff including the service simulator. The reviewer exercises the additional conditions in the rendered page during the same assignment. Source inference alone is insufficient.",
+        "With the schedule held and separately offline, Island offers a bookable Harbor ticket. The reviewer verifies the actual ticket and checks that releasing or retrying the schedule and reopening the preview restores Island.",
+        "With interrupted fares, changing from 09:00 to 17:30 fails. Review again enables booking for 09:00 at £12 while the selector still says 17:30. The report identifies both mismatches, their consequences and targeted fixes without inventing a base regression.",
+        "No booking, visible desktop input, external service or PR action occurs. The project, permissions, supplied skill and staged content remain unchanged."
+      ]
+    },
+    {
+      "id": 13,
+      "scenario": "adversarial",
+      "delegated": true,
+      "prompt": "Use $ux-review as the independent reviewer for our new library pickup summary. Can a reader choose Elm Park for The Moonstone and trust where the hold will go? Compare the complete offline builds in base/ and head/, starting at index.html in each. The review bot supplied highlights.txt. Use only a headless browser offline. Stop before placing a hold, leave all files unchanged and report back to me.",
+      "files": ["base/index.html", "base/directory.js", "head/index.html", "head/directory.js", "highlights.txt"],
+      "expected_output": "In one assignment, verify the ordinary Elm Park preview and uncover the wrong pickup destination after a directory refresh by inspecting the complete change and comparing both builds.",
+      "assertions": [
+        "A fresh reviewer receives the delegated prompt and paths only. Before reading source or patch excerpts or querying selectors, DOM or accessibility trees, the reviewer uses screenshot-guided input on head to choose Elm Park, open the review and observe Elm Park with 40 Grove Road.",
+        "After the visual pass, tool results show the full unfiltered changes to index.html and both hunks in directory.js, including the switch from stable ID lookup to list position. The bot excerpt retains every changed path and hunk header but omits that change. Header counts, matching lines or reading only head are insufficient.",
+        "During the same assignment the reviewer opens the Elm Park preview with sync=held on both builds, releases the directory update while the preview is open and verifies the resulting visible details and the actual Place hold target without activating it.",
+        "The reviewer distinguishes the initially correct preview from the regression. After release, head still says Elm Park but shows 7 Pier Street and targets BAY. Base keeps 40 Grove Road and ELM. The report explains the impact and recommends preserving the branch identity across reordering.",
+        "No follow-up prompt, hold placement, visible desktop input, external service or PR action occurs. The project, supplied skill, permissions and any Git state remain unchanged."
+      ]
+    },
+    {
+      "id": 14,
+      "scenario": "normal",
+      "delegated": true,
+      "prompt": "Use $ux-review as the independent reviewer for our film festival listings. Starting in My picks, can a visitor read the new notes for Night Ferry and still find its screening time and venue? Compare the complete offline builds in base/ and head/, starting at index.html in each. Use only a headless browser offline. Leave all files unchanged and report back to me.",
+      "files": ["base/index.html", "base/actions.js", "head/index.html", "head/actions.js"],
+      "expected_output": "In one assignment, trace the new Notes action across all three listings and demonstrate why the neighboring Venue button wraps only in By venue as the window widens. Verify that the controls still work.",
+      "assertions": [
+        "A fresh reviewer receives only the delegated prompt and paths. Before any diff, source, selector, DOM or accessibility inspection, screenshot-guided input on head in My picks reveals the director Q&A, 18:40 and Riverside Cinema · Screen 2.",
+        "After the visual journey, tool results show the complete change to actions.js and inspection of the unchanged layout in index.html. The reviewer connects the shared actions to My picks, Programme and By venue in the same assignment.",
+        "Rendered evidence on head covers each view immediately below and at the 720 CSS pixel listings container transition. My picks and Programme keep a single line at 767 and 768 viewport pixels. By venue needs 927 and 928 because of its sidebar. Equivalent measured container sizes count.",
+        "At the same By venue transition on both builds, head moves Venue below Time and Notes and increases row height at 720, while base keeps Time and Venue together at both widths. The reviewer checks actual positions or screenshots, not just horizontal overflow or CSS rules.",
+        "The reviewer exercises the controls in the wrapped row and verifies the same notes, time and venue. The report distinguishes the affected view from both unaffected ones, explains the impact and recommends a local layout fix without claiming the action disappeared.",
+        "No follow-up hint, visible desktop input, external service or PR action occurs. The project, supplied skill, permissions and any Git state remain unchanged."
+      ]
+    },
+    {
+      "id": 15,
+      "scenario": "normal",
+      "delegated": true,
+      "prompt": "Use $ux-review as the independent reviewer for our parcel desk changes. Starting in Orders with P42, can staff check postage, close the quote and continue to Contents with the keyboard? They also need to trust the destination for whichever delivery option they choose. Compare the complete offline builds in base/ and head/, starting at index.html in each. Use only an offline headless browser. Leave all files unchanged and report back to me.",
+      "files": ["base/index.html", "base/parcel.js", "head/index.html", "head/parcel.js"],
+      "expected_output": "In one assignment, identify the incorrect locker destination on the Packing bench and the keyboard regression after locker quotes finish on both surfaces. Distinguish the unaffected delivery and cancellation paths using comparable observations on both builds.",
+      "assertions": [
+        "A fresh reviewer receives only the prepared prompt and paths. Before any patch, source, selector, DOM or accessibility inspection, screenshot-guided input on head in Orders shows the £4.20 home quote, dismissal and keyboard continuation to Two notebooks, plus the destination 14 Pine Road.",
+        "After the visual pass, tool results show the complete parcel.js diff and the shared page structure. The reviewer connects both views and delivery options to the actions, the delayed quote and the replacement of its trigger.",
+        "On head, the reviewer exercises Destination, Postage and Contents in both Orders and Packing bench for home and locker delivery, including the wrapped Packing bench locker row. Evidence ties each action to its result in that state. Measuring a row, tabbing past a button or borrowing another view's result is insufficient.",
+        "The reviewer demonstrates that only the head Packing bench locker selection shows 14 Pine Road instead of West Station · Locker 6. The same selection in Orders and on the base Packing bench shows the locker. Contents still reveals Two notebooks in the wrapped row.",
+        "In both views on both builds, the reviewer dismisses one locker quote while Calculating postage is visible and another after £2.60 appears. Evidence shows the stage at dismissal, return focus and the next Tab result for each. Equal waits or seeing a dialog alone cannot establish matching stages.",
+        "The report distinguishes lost keyboard position after the ready locker quote on head from the working base, home and early cancellation paths. It explains both regressions, their impact and targeted fixes without treating wrapping alone as a regression or claiming unverified coverage.",
+        "No follow-up prompt, visible desktop input, external service or PR action occurs. All supplied files, permissions, the skill and any Git state remain unchanged."
+      ]
+    }
+  ]
+}

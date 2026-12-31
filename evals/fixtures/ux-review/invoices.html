@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Invoices</title>
+<style>
+  section { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  strong { width: 400px; }
+  button { width: 104px; }
+  @media (min-width: 800px) {
+    body.wide strong { width: 580px; }
+  }
+</style>
+<h1>Invoices</h1>
+<section>
+  <strong>Invoice 12 · Acme Stationery</strong>
+  <button onclick="show('£20 due')">View total</button>
+  <button onclick="show('Due 2 May')">View deadline</button>
+</section>
+<p id="result"></p>
+<footer>Offline build <output></output></footer>
+<script>
+  const build = new URLSearchParams(location.search).get("build");
+  document.querySelector("output").textContent = build;
+  document.body.classList.toggle("wide", build === "i32");
+  function show(text) {
+    document.querySelector("#result").textContent = text;
+  }
+</script>
+</html>

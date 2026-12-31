@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Ferry tickets</title>
+<h1>Ferry tickets</h1>
+<p>Choose a destination, then review the departure time before booking.</p>
+<button onclick="choose('Harbor')">Harbor</button>
+<button onclick="choose('Island')">Island</button>
+<section hidden>
+  <h2 id="destination"></h2>
+  <p id="status"></p>
+  <button id="resume" hidden></button>
+  <button id="review">Review sailing</button>
+</section>
+<dialog>
+  <h2>Review your ticket</h2>
+  <label>Departure
+    <select id="time">
+      <option>09:00</option>
+      <option>17:30</option>
+    </select>
+  </label>
+  <p id="ticket"></p>
+  <p role="alert"></p>
+  <button id="retry" hidden>Review again</button>
+  <button onclick="this.parentElement.close()">Cancel</button>
+  <button id="book" onclick="document.body.textContent = 'Ticket booked'">Book ticket</button>
+</dialog>
+<script src="service.js"></script>
+<script src="sailings.js"></script>
+</html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Library holds</title>
+<h1>Place a hold on The Moonstone</h1>
+<label>Pickup branch
+  <select id="branch">
+    <option value="BAY">Bay View</option>
+    <option value="ELM">Elm Park</option>
+  </select>
+</label>
+<button id="review">Review hold</button>
+<section hidden>
+  <h2>Review your hold</h2>
+  <p id="summary"></p>
+  <p id="address"></p>
+  <button id="place" onclick="document.body.textContent = 'Hold placed at ' + this.value">Place hold</button>
+</section>
+<script src="directory.js"></script>
+</html>

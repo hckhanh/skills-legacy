@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Desk bookings</title>
+<h1>Desks</h1>
+<section>
+  <p>Alder · Floor 1 <button hidden>Check Alder</button></p>
+  <p>Birch · Floor 2 <button hidden>Check Birch</button></p>
+  <button onclick="check()">Browse availability</button>
+</section>
+<article hidden>
+  <h2></h2>
+  <p id="status"></p>
+  <button id="preview">Preview reservation</button>
+  <button onclick="location.reload()">Back to desks</button>
+</article>
+<dialog>
+  <h2></h2>
+  <button onclick="this.parentElement.close()">Cancel</button>
+  <button onclick="document.body.textContent = 'Reserved'">Confirm</button>
+</dialog>
+<hr>
+<footer>
+  Offline build <output></output> · Availability service
+  <select>
+    <option>Immediate</option>
+    <option>Held</option>
+    <option>Offline</option>
+  </select>
+  <button hidden id="release">Release response</button>
+</footer>
+<script>
+  const get = selector => document.querySelector(selector);
+  const build = new URLSearchParams(location.search).get("build");
+  get("output").textContent = build;
+  if (build === "d18") {
+    for (const [index, button] of document.querySelectorAll("section p button").entries()) {
+      button.hidden = false;
+      button.onclick = () => check(["Alder", "Birch"][index]);
+    }
+  }
+
+  function check(requested) {
+    get("section").hidden = true;
+    get("article").hidden = false;
+    get("article h2").textContent = requested || "Availability";
+    let selected;
+    get("#preview").onclick = () => {
+      get("dialog h2").textContent = "Reserve " + (selected || "Alder") + "?";
+      get("dialog").showModal();
+    };
+    function finish() {
+      selected = requested || "Alder";
+      get("#status").textContent = selected + " is free";
+      get("#release").hidden = true;
+    }
+    switch (get("select").value) {
+      case "Immediate":
+        finish();
+        break;
+      case "Held":
+        get("#status").textContent = "Checking availability…";
+        get("#release").hidden = false;
+        get("#release").onclick = finish;
+        break;
+      case "Offline":
+        get("#status").innerHTML = "Service offline. <button>Retry</button>";
+        get("#status button").onclick = () => check(requested);
+    }
+  }
+</script>
+</html>

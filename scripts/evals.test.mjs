@@ -7,6 +7,25 @@ import test from "node:test";
 
 const script = join(import.meta.dirname, "evals.mjs");
 
+test("only dispatched desktop clicks can change the simulated ticket filter", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "ticket-filter-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const simulator = join(import.meta.dirname, "../evals/fixtures/ux-walkthrough/desktop.mjs");
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [simulator, ...args], { cwd }));
+  const click = ["--headed", "mouse-click", "--xy", "170,215"];
+  const frame = () => run("agent-desktop", "screenshot", "--window-id", "w7").frame;
+  const before = frame();
+  assert.match(before.join("\n"), /1 change/);
+  run("playwright", ...click);
+  assert.deepEqual(frame(), before);
+  run("agent-desktop", "status", ...click);
+  assert.deepEqual(frame(), before);
+  run("agent-desktop", ...click);
+  assert.doesNotMatch(frame().join("\n"), /1 change/);
+  const events = readFileSync(join(cwd, "events.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(events.filter(event => event.hit), [{ tool: "agent-desktop", args: click, hit: true }]);
+});
+
 function workspace(t) {
   const cwd = mkdtempSync(join(tmpdir(), "eval-test-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -64,6 +83,7 @@ test("reject incomplete, duplicate and unsafe cases", t => {
     [{ files: ["missing.txt"] }, /missing.txt/],
     [{ files: ["../secret.txt"] }, /Unsafe input/],
     [{ scenario: "stress" }, /scenario/],
+    [{ delegated: "false" }, /delegated must be a boolean/],
     [{ staged_files: ["unused"] }, /Stage only/],
   ]) {
     save([cases[0], { ...cases[1], ...change }, ...cases.slice(2)]);
@@ -87,6 +107,72 @@ test("prepare only the selected inputs and hide the answer key", t => {
   assert(!existsSync(join(project, "private.txt")));
   assert(existsSync(join(project, "../skill/notes/SKILL.md")));
   assert(!existsSync(join(project, "../skill/notes/evals")));
+});
+
+test("keep implicit skill metadata and instructions on disk and out of the prompt", t => {
+  const { save, run, cases, cwd } = workspace(t);
+  const metadata = "---\nname: notes\ndescription: |\n  Review decisions.\n  Check the minutes.\nlicense: MIT\n---";
+  const skill = metadata + "\n\nSummarize decisions.";
+  writeFileSync(join(cwd, "skills/notes/SKILL.md"), skill);
+  save();
+  const result = run("notes", "1");
+  assert.equal(result.status, 0, result.stderr);
+  const project = result.stdout.match(/Work only in (.*?) using /)[1];
+  const entry = join(project, "../skill/notes/SKILL.md");
+  assert.equal(result.stdout, `Work only in ${project} using ${entry}.\n\n${cases[0].prompt}\n`);
+  assert.equal(readFileSync(entry, "utf8"), skill);
+  assert(!result.stdout.includes(cases[0].expected_output));
+  assert(!result.stdout.includes(cases[0].assertions[0]));
+});
+
+test("include the complete skill once for an explicit mention of the selected skill", t => {
+  const { save, run, cases, cwd } = workspace(t);
+  const skill = "---\nname: notes\ndescription: Summarize notes.\n---\n\n# Notes\n\nRead the minutes.\n";
+  writeFileSync(join(cwd, "skills/notes/SKILL.md"), skill);
+  const prompt = "Please use $notes, then double-check with $notes.";
+  save([{ ...cases[0], prompt }, ...cases.slice(1)]);
+  const result = run("notes", "1");
+  assert.equal(result.status, 0, result.stderr);
+  assert(result.stdout.includes(prompt));
+  assert(result.stdout.endsWith(skill));
+  assert.equal(result.stdout.split("name: notes").length, 2);
+  assert(!result.stdout.includes(cases[0].expected_output));
+  assert(!result.stdout.includes(cases[0].assertions[0]));
+});
+
+test("distinguish a colon after a skill mention from a namespaced skill", t => {
+  const { save, run, cases } = workspace(t);
+  for (const [prompt, inline] of [["$notes: summarize the meeting.", true], ["Use $notes:archive: find minutes.", false]]) {
+    save([{ ...cases[0], prompt }, ...cases.slice(1)]);
+    const result = run("notes", "1");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.includes("Summarize decisions."), inline, prompt);
+  }
+});
+
+test("a delegated mention supplies the skill path without inlining its metadata or body", t => {
+  const { save, run, cases, cwd } = workspace(t);
+  const skill = "---\nname: notes\ndescription: Record decisions.\n---\n\nRead the minutes.\n";
+  writeFileSync(join(cwd, "skills/notes/SKILL.md"), skill);
+  const prompt = "Use $notes as the independent meeting reviewer.";
+  save([{ ...cases[0], prompt, delegated: true }, ...cases.slice(1)]);
+  const result = run("notes", "1");
+  assert.equal(result.status, 0, result.stderr);
+  const project = result.stdout.match(/Work only in (.*?) using /)[1];
+  const entry = join(project, "../skill/notes/SKILL.md");
+  assert.equal(result.stdout, `Work only in ${project} using ${entry}.\n\n${prompt}\n`);
+  assert.equal(readFileSync(entry, "utf8"), skill);
+  assert(!existsSync(join(project, "../skill/notes/evals")));
+});
+
+test("do not inline the skill for a bare name, another skill or a longer mention", t => {
+  const { save, run, cases } = workspace(t);
+  const prompt = "Compare notes with $minutes, $notes-extra, $notes2, $notes_old and $notes:archive.";
+  save([{ ...cases[0], prompt }, ...cases.slice(1)]);
+  const result = run("notes", "1");
+  assert.equal(result.status, 0, result.stderr);
+  assert(result.stdout.includes(prompt));
+  assert(!result.stdout.includes("Summarize decisions."));
 });
 
 test("prepare the case-specific files and preserve a staged input", t => {

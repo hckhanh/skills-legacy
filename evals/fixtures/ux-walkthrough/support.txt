@@ -1,0 +1,1 @@
+On the booking page, press F8 to choose a billing profile. Use Personal for a private trip.

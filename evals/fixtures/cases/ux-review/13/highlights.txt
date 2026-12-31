@@ -1,0 +1,16 @@
+Review bot · library pickup
+Only lines matching the topic or patch headers are shown.
+
+diff --git a/base/directory.js b/head/directory.js
+@@ -7,7 +7,7 @@ const panel = document.querySelector("section");
+-  document.querySelector("#summary").textContent = "Pickup in two days";
++  document.querySelector("#summary").textContent = "Pickup in two days at " + list.selectedOptions[0].text;
+   document.querySelector("#address").textContent = entry.street;
+@@ -19,7 +19,7 @@ list.onchange = () => {
+diff --git a/base/index.html b/head/index.html
+@@ -11,7 +11,7 @@
+ <button id="review">Review hold</button>
+-  <h2>Review your hold</h2>
++  <h2>Review your pickup</h2>
+   <p id="address"></p>
+   <button id="place" onclick="document.body.textContent = 'Hold placed at ' + this.value">Place hold</button>
