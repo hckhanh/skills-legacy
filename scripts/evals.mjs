@@ -29,8 +29,9 @@ export function readSuite(name) {
   distinctStrings(evals.map(item => item.prompt), "prompts");
 
   const cases = new Map();
-  for (const { id, prompt, expected_output, assertions, files = [], allowed_changes = [], staged_files = [], scenario } of evals) {
+  for (const { id, prompt, expected_output, assertions, files = [], allowed_changes = [], staged_files = [], scenario, delegated = false } of evals) {
     assert(Number.isSafeInteger(id) && id > 0 && !cases.has(id), `Invalid or duplicate eval id: ${id}`);
+    assert.equal(typeof delegated, "boolean", `Eval ${id} delegated must be a boolean`);
     assert(typeof expected_output === "string" && expected_output.trim(), `Eval ${id} needs expected_output`);
     distinctStrings(assertions, `Eval ${id} assertions`);
     assert(assertions.length, `Eval ${id} needs at least one assertion`);
@@ -50,7 +51,7 @@ export function readSuite(name) {
     }
     assert(["normal", "boundary", "failure", "adversarial"].includes(scenario),
       `Eval ${id} needs a scenario of normal, boundary, failure or adversarial`);
-    cases.set(id, { id, prompt, files, expected_output, assertions, allowed_changes, staged_files, scenario });
+    cases.set(id, { id, prompt, files, expected_output, assertions, allowed_changes, staged_files, scenario, delegated });
   }
   for (const type of ["normal", "boundary", "failure", "adversarial"]) {
     assert(evals.some(item => item.scenario === type), `Include a distinct ${type} case`);
@@ -79,7 +80,7 @@ function prepare(name, id) {
   const entry = join(skill, "SKILL.md");
   console.log(`Work only in ${project} using ${entry}.\n\n${item.prompt}`);
   const mentions = item.prompt.match(/\$[\w:-]+/g) ?? [];
-  if (mentions.includes(`$${name}`)) {
+  if (!item.delegated && mentions.includes(`$${name}`)) {
     process.stdout.write(`\nSkill instructions\n${readFileSync(entry, "utf8")}`);
   }
 }

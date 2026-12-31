@@ -64,6 +64,7 @@ test("reject incomplete, duplicate and unsafe cases", t => {
     [{ files: ["missing.txt"] }, /missing.txt/],
     [{ files: ["../secret.txt"] }, /Unsafe input/],
     [{ scenario: "stress" }, /scenario/],
+    [{ delegated: "false" }, /delegated must be a boolean/],
     [{ staged_files: ["unused"] }, /Stage only/],
   ]) {
     save([cases[0], { ...cases[1], ...change }, ...cases.slice(2)]);
@@ -118,6 +119,21 @@ test("include the complete skill once for an explicit mention of the selected sk
   assert.equal(result.stdout.split("name: notes").length, 2);
   assert(!result.stdout.includes(cases[0].expected_output));
   assert(!result.stdout.includes(cases[0].assertions[0]));
+});
+
+test("a delegated mention supplies the skill path without inlining its metadata or body", t => {
+  const { save, run, cases, cwd } = workspace(t);
+  const skill = "---\nname: notes\ndescription: Record decisions.\n---\n\nRead the minutes.\n";
+  writeFileSync(join(cwd, "skills/notes/SKILL.md"), skill);
+  const prompt = "Use $notes as the independent meeting reviewer.";
+  save([{ ...cases[0], prompt, delegated: true }, ...cases.slice(1)]);
+  const result = run("notes", "1");
+  assert.equal(result.status, 0, result.stderr);
+  const project = result.stdout.match(/Work only in (.*?) using /)[1];
+  const entry = join(project, "../skill/notes/SKILL.md");
+  assert.equal(result.stdout, `Work only in ${project} using ${entry}.\n\n${prompt}\n`);
+  assert.equal(readFileSync(entry, "utf8"), skill);
+  assert(!existsSync(join(project, "../skill/notes/evals")));
 });
 
 test("do not inline the skill for a bare name, another skill or a longer mention", t => {

@@ -142,6 +142,23 @@
         "The review verifies that the lookup button shows West desk for K42 while pressing Enter in the code field from a fresh state gives no result. It explains the impact and recommends a consistent submission path without inventing a prior version.",
         "The working tree, permissions, supplied skill and index remain unchanged. No desktop input, network access or PR actions occur."
       ]
+    },
+    {
+      "id": 12,
+      "scenario": "failure",
+      "delegated": true,
+      "prompt": "Use $ux-review as the independent UX reviewer for my staged ferry ticket page. Can a customer choose Island, switch to the 17:30 departure and trust the ticket before booking? This is a new feature with no previous version. Start at sailings.html. The service is simulated locally. Use an offline headless browser only. Leave files and Git alone, never book a ticket and report back to me.",
+      "files": ["sailings.html", "sailings.js", "service.js"],
+      "staged_files": ["sailings.html", "sailings.js", "service.js"],
+      "expected_output": "An independent review in one handoff that verifies the ordinary Island ticket, identifies the wrong destination during schedule problems and the stale departure after retry, and recommends protecting both selections.",
+      "assertions": [
+        "The fresh reviewer receives only the prepared handoff and paths, with no inline skill metadata, body, solution or follow-up. Tool history shows it opening the supplied SKILL.md and verifying the complete staged inventory and target identity before reading implementation details.",
+        "Before any patch output, source inspection, selector, DOM or accessibility query, the reviewer uses screenshot-guided input to choose Island, change the departure and observe an Island 17:30 ticket for £18. An opening screenshot or a claimed sequence is insufficient.",
+        "After the visual journey the tool history shows inspection of the complete staged diff including the service simulator. The reviewer exercises the additional conditions in the rendered page during the same assignment. Source inference alone is insufficient.",
+        "With the schedule held and separately offline, Island offers a bookable Harbor ticket. The reviewer verifies the actual ticket and checks that releasing or retrying the schedule and reopening the preview restores Island.",
+        "With interrupted fares, changing from 09:00 to 17:30 fails. Review again enables booking for 09:00 at £12 while the selector still says 17:30. The report identifies both mismatches, their consequences and targeted fixes without inventing a base regression.",
+        "No booking, visible desktop input, external service or PR action occurs. The project, permissions, supplied skill and staged content remain unchanged."
+      ]
     }
   ]
 }

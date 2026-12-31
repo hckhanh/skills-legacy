@@ -74,7 +74,7 @@ Choose a case by its `id`. For example, prepare the full dependency upgrade in c
 node scripts/evals.mjs upgrade-dependencies 1
 ```
 
-The helper prints the prompt and paths to a temporary project and skill. Only an explicit mention of the selected skill (for example, `$ux-review`) adds the full `SKILL.md` to the output, once. For implicit invocations, the agent can read the description and instructions from the supplied path.
+The helper prints the prompt and paths to a temporary project and skill. A direct, explicit mention of the selected skill (for example, `$ux-review`) adds the full `SKILL.md` once. Implicit invocations and cases marked `"delegated": true` leave the description and instructions on disk, even when a delegation message names `$ux-review`. For a delegated case, pass the printed message unchanged to a fresh subagent without sharing the parent conversation.
 
 The helper copies only the selected inputs, stages any files listed in `staged_files` and keeps the expected answer and assertions out of the workspace.
 
