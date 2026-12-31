@@ -33,9 +33,15 @@ If the target is stale or a required interaction cannot be exercised, try an equ
 
 ### Check what the reviews covered
 
+You own coverage across handoffs. Ask each reviewer to return what they verified, what remains unread or untested and what they passed on.
+
 After independent exploration, check coverage yourself, including when resuming a review or reporting locally. Derive the expected journeys from the user's goals and the complete scoped change. Trace relevant data sources, shared controls and branches that change which actions are available. Compare that list with the evidence from both reviews, even if neither reports a gap. A clean review or a list of findings alone cannot show what was exercised.
 
+At each handoff, merge outstanding checks from the original assignments and all replies. Track the owner, relevant change and evidence still needed for each. Expand broad handbacks such as “remaining patch review” into the unread changes and affected interactions. Take back anything without a confirmed owner.
+
 For each missing or mismatched result, ask the reviewer for a targeted follow-up or run it yourself. Specify the revision, surface, state and action to verify. Check the observed outcome against the original goal. For example, if an operation replaces a row's actions, use safe data to check what remains and whether the user can still finish the task. Keep assisted checks distinct from the initial walkthrough.
+
+Before reporting, match every transferred check to its observed result under the original conditions. Credit partial replies only for the cases they demonstrate. A completion claim cannot close a check, and source inspection alone cannot verify an interaction. Finish independent checks even if one finding already blocks readiness.
 
 Carry open checks forward across fixes and review rounds. Reconcile again when new evidence or changes affect scope. Reuse valid evidence and repeat invalidated checks. Continue without waiting for the user until each in-scope outcome is verified or a concrete blocker remains after safe alternatives. Report any such gap, its impact and what would unblock it. Keep readiness pending for required gaps.
 
