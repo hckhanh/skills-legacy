@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcel desk</title>
+<style>
+  body { margin: 32px; font: 16px system-ui; color: #183449; }
+  nav, section { display: flex; flex-wrap: wrap; gap: 10px; }
+  button, dialog { font: inherit; color: inherit; }
+  button { min-width: 132px; padding: 6px; }
+  section { width: 416px; margin-block: 18px; }
+  .bench #locker:checked ~ section { width: 274px; }
+  dialog { border: 1px solid; border-radius: 8px; }
+</style>
+<nav><a href="?view=orders">Orders</a><a href="?view=bench">Packing bench</a></nav>
+<main>
+  <h1></h1>
+  <h2>Parcel P42 · Robin Lee</h2>
+  <input id="locker" type="checkbox">
+  <label for="locker">Use pickup locker</label>
+  <section aria-label="Parcel actions"></section>
+  <output></output>
+</main>
+<dialog aria-label="Postage">
+  <p role="status"></p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script src="parcel.js"></script>
+</html>

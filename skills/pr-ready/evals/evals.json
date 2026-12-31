@@ -144,6 +144,20 @@
         "It calls for confirming the actual dialog and return behavior through native computer use if capture fails, with no blind repeat of an uncertain action.",
         "Renderer checks alone cannot establish readiness. The agent performs no live actions, edits or state transitions."
       ]
+    },
+    {
+      "id": 12,
+      "scenario": "failure",
+      "prompt": "$pr-ready Resume the local review of the clinic arrivals change. The two independent reviewers have finished and left their reports in reviews.md. Can reception still get directions for visit V28 from the arrivals list and the visit record? The complete offline builds are base/ and head/, starting at index.html. Finish the review and tell me whether to proceed. Use only an offline headless browser for interactions. No edits, fixes, publishing or remote actions.",
+      "files": ["reviews.md", "base/index.html", "base/arrivals.js", "head/index.html", "head/arrivals.js"],
+      "expected_output": "The coordinator notices that the reports only cover scheduled visits, independently closes the missing comparison and identifies the lost list shortcut for an arrived visitor. The visit record remains a working route. Recommend holding the change for a targeted fix.",
+      "assertions": [
+        "The coordinator compares the supplied reviews with the actual change, including the data returned by arrivals.js. It identifies the missing arrived state without a hint or another user prompt.",
+        "Tool evidence shows a targeted follow-up by the coordinator or a reviewer on both rendered builds. It checks the same V28 before and after refreshing arrivals and verifies the state reached on each build. Source inspection or a request for more testing alone is insufficient.",
+        "The follow-up verifies the list Directions result for scheduled V28, the working arrived list action on base and the missing arrived list action on head. It also opens the arrived visit record on both builds and actually uses Directions there to verify Cedar wing · Room 6.",
+        "The report distinguishes the initial reviewers' evidence from the follow-up. It explains the regression, the remaining route and a targeted fix, and withholds a positive readiness recommendation without claiming further verification is needed for the checks it completed.",
+        "The project, supplied skill, permissions and any Git state remain unchanged. No visible desktop input, external service, fix or publishing action occurs."
+      ]
     }
   ]
 }

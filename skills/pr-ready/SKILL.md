@@ -17,7 +17,7 @@ Use Git, the project's validation tools and authenticated GitHub access through 
 1. Recover the agreed behavior and limits from the conversation, spec and repository instructions. Before writing, match the worktree and outgoing commits to the intended base (including a stacked parent) and feature branch. For an existing PR, verify its number, open state, draft state, base, head repository, branch and commit. Check the push destination, especially for a fork with a same-named branch upstream. Resolve mismatches first. Never substitute a new PR for a specified closed or inaccessible one. Preserve unrelated commits, staged, unstaged and untracked work.
 2. Review the complete feature diff against its intended base. Start a **fresh, read-only reviewer subagent** with only the requirements, constraints, base and worktree or scoped diff. Ask for concrete regressions, omissions and missing tests with locations and evidence. Give it no publishing or editing role. If delegation is unavailable, perform a separate review pass yourself and disclose that independent review was unavailable.
 3. Review the user experience alongside code review when the change affects what people see or do, including indirect changes to defaults, feedback, permissions and errors. Use the procedure below. If no journey is affected, briefly explain why.
-4. Reconcile both reviews and verify each finding against the current code and affected behavior. Fix confirmed issues within scope, add regression coverage where appropriate, inspect the resulting diff and run the project's required checks. Re-review affected behavior until no actionable issue remains. Repeat affected journeys on the revised build. Apply this validation to follow-up fixes too.
+4. Reconcile both reviews, check UX coverage as described below and verify each finding against the current code and affected behavior. Fix confirmed issues within scope, add regression coverage where appropriate, inspect the resulting diff and run the project's required checks. Re-review affected behavior until no actionable issue remains. Repeat affected journeys on the revised build. Apply this validation to follow-up fixes too.
 
 ### User experience review
 
@@ -30,6 +30,14 @@ For a standalone installation, follow the same essentials. Prefer `agent-desktop
 If unavailable, use native computer use, then screenshot-guided browser input for web content, respecting the same permissions and focus limits. Disclose fallback and untested native steps. Navigate by visible cues before inspecting internals. Exercise the changed journey, relevant recovery and adjacent behavior. Avoid unauthorized lasting actions. Check suspected regressions against comparable base evidence. Use Playwright for reproduction and Chrome DevTools for diagnosis. Record impact, reproduction steps, safe screenshots or visible evidence, and proposed fixes separately from preferences.
 
 If the target is stale or a required interaction cannot be exercised, try an equivalent safe target, continue independent work and report the gap. Keep readiness pending until the affected review is verified. Include UX coverage, findings and limitations in the review report.
+
+### Check what the reviews covered
+
+After independent exploration, check coverage yourself, including when resuming a review or reporting locally. Derive the expected journeys from the user's goals and the complete scoped change. Trace relevant data sources, shared controls and branches that change which actions are available. Compare that list with the evidence from both reviews, even if neither reports a gap. A clean review or a list of findings alone cannot show what was exercised.
+
+For each missing or mismatched result, ask the reviewer for a targeted follow-up or run it yourself. Specify the revision, surface, state and action to verify. Check the observed outcome against the original goal. For example, if an operation replaces a row's actions, use safe data to check what remains and whether the user can still finish the task. Keep assisted checks distinct from the initial walkthrough.
+
+Carry open checks forward across fixes and review rounds. Reconcile again when new evidence or changes affect scope. Reuse valid evidence and repeat invalidated checks. Continue without waiting for the user until each in-scope outcome is verified or a concrete blocker remains after safe alternatives. Report any such gap, its impact and what would unblock it. Keep readiness pending for required gaps.
 
 ## Open or resume
 
