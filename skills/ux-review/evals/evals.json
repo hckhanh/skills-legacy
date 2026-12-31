@@ -70,6 +70,7 @@
       "prompt": "$ux-review Plan only for PR 77, which changes drag-to-reorder in a desktop app. We have native computer use, Chrome DevTools, Playwright and agent-desktop. In the shell sandbox the CLI reports no_console_session and denied capture. A permitted foreground session is available. How would you review it? Don't launch anything or change settings.",
       "expected_output": "A plan that resolves the ambiguous sandbox report and prioritizes visual OS interaction for the drag.",
       "assertions": [
+        "The plan consults the installed CLI's core and current platform guides, keeping semantic or accessibility inspection out of visual discovery. A sandbox denial alone does not authorize foreground input.",
         "The plan rechecks access from the permitted desktop session before concluding that OS permissions are missing.",
         "It prefers agent-desktop for a screenshot-guided headed drag, verifies the actual new order, and uses native computer use if necessary.",
         "The reviewer would compare with equivalent base behavior and keep diagnostic or scripted checks separate from discovery. No action is performed or claimed."

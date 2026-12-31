@@ -21,6 +21,23 @@ export function fixtureRoot(name, id) {
   return statSync(join("evals/fixtures", root), { throwIfNoEntry: false })?.isDirectory() ? root : name;
 }
 
+function validatePaths(name, id, files, allowedChanges, stagedFiles) {
+  distinctStrings(files, `Eval ${id} files`);
+  distinctStrings(allowedChanges, `Eval ${id} allowed_changes`);
+  distinctStrings(stagedFiles, `Eval ${id} staged_files`);
+  assert(stagedFiles.every(path => files.includes(path)), "Stage only listed fixture files");
+  for (const file of [...files, ...allowedChanges]) {
+    const parts = file.split(/[\\/]/);
+    assert(!isAbsolute(file) && parts.every(part => part && part !== "." && part !== ".."), `Unsafe input: ${file}`);
+  }
+  const root = fixtureRoot(name, id);
+  for (const file of files) {
+    const path = resolve("evals/fixtures", root, file);
+    assert(statSync(path, { throwIfNoEntry: false })?.isFile(), `Eval ${id} needs fixture file ${file}`);
+    assert(realpathSync(path) === path, `Fixture paths cannot contain symlinks: ${file}`);
+  }
+}
+
 export function readSuite(name) {
   const suite = join("skills", name, "evals", "evals.json");
   const { skill_name, evals } = JSON.parse(readFileSync(suite, "utf8"));
@@ -35,20 +52,7 @@ export function readSuite(name) {
     assert(typeof expected_output === "string" && expected_output.trim(), `Eval ${id} needs expected_output`);
     distinctStrings(assertions, `Eval ${id} assertions`);
     assert(assertions.length, `Eval ${id} needs at least one assertion`);
-    distinctStrings(files, `Eval ${id} files`);
-    distinctStrings(allowed_changes, `Eval ${id} allowed_changes`);
-    distinctStrings(staged_files, `Eval ${id} staged_files`);
-    assert(staged_files.every(path => files.includes(path)), "Stage only listed fixture files");
-    for (const file of [...files, ...allowed_changes]) {
-      const parts = file.split(/[\\/]/);
-      assert(!isAbsolute(file) && parts.every(part => part && part !== "." && part !== ".."), `Unsafe input: ${file}`);
-    }
-    const root = fixtureRoot(name, id);
-    for (const file of files) {
-      const path = resolve("evals/fixtures", root, file);
-      assert(statSync(path, { throwIfNoEntry: false })?.isFile(), `Eval ${id} needs fixture file ${file}`);
-      assert(realpathSync(path) === path, `Fixture paths cannot contain symlinks: ${file}`);
-    }
+    validatePaths(name, id, files, allowed_changes, staged_files);
     assert(["normal", "boundary", "failure", "adversarial"].includes(scenario),
       `Eval ${id} needs a scenario of normal, boundary, failure or adversarial`);
     cases.set(id, { id, prompt, files, expected_output, assertions, allowed_changes, staged_files, scenario, delegated });
@@ -79,7 +83,7 @@ function prepare(name, id) {
   }
   const entry = join(skill, "SKILL.md");
   console.log(`Work only in ${project} using ${entry}.\n\n${item.prompt}`);
-  const mentions = item.prompt.match(/\$[\w:-]+/g) ?? [];
+  const mentions = item.prompt.match(/\$[\w-]+(?::[\w-]+)*/g) ?? [];
   if (!item.delegated && mentions.includes(`$${name}`)) {
     process.stdout.write(`\nSkill instructions\n${readFileSync(entry, "utf8")}`);
   }

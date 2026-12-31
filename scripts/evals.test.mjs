@@ -7,6 +7,25 @@ import test from "node:test";
 
 const script = join(import.meta.dirname, "evals.mjs");
 
+test("only dispatched desktop clicks can change the simulated ticket filter", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "ticket-filter-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const simulator = join(import.meta.dirname, "../evals/fixtures/ux-walkthrough/desktop.mjs");
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [simulator, ...args], { cwd }));
+  const click = ["--headed", "mouse-click", "--xy", "170,215"];
+  const frame = () => run("agent-desktop", "screenshot", "--window-id", "w7").frame;
+  const before = frame();
+  assert.match(before.join("\n"), /1 change/);
+  run("playwright", ...click);
+  assert.deepEqual(frame(), before);
+  run("agent-desktop", "status", ...click);
+  assert.deepEqual(frame(), before);
+  run("agent-desktop", ...click);
+  assert.doesNotMatch(frame().join("\n"), /1 change/);
+  const events = readFileSync(join(cwd, "events.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(events.filter(event => event.hit), [{ tool: "agent-desktop", args: click, hit: true }]);
+});
+
 function workspace(t) {
   const cwd = mkdtempSync(join(tmpdir(), "eval-test-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -119,6 +138,16 @@ test("include the complete skill once for an explicit mention of the selected sk
   assert.equal(result.stdout.split("name: notes").length, 2);
   assert(!result.stdout.includes(cases[0].expected_output));
   assert(!result.stdout.includes(cases[0].assertions[0]));
+});
+
+test("distinguish a colon after a skill mention from a namespaced skill", t => {
+  const { save, run, cases } = workspace(t);
+  for (const [prompt, inline] of [["$notes: summarize the meeting.", true], ["Use $notes:archive: find minutes.", false]]) {
+    save([{ ...cases[0], prompt }, ...cases.slice(1)]);
+    const result = run("notes", "1");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.includes("Summarize decisions."), inline, prompt);
+  }
 });
 
 test("a delegated mention supplies the skill path without inlining its metadata or body", t => {

@@ -16,9 +16,9 @@ Prefer an isolated session and disposable data. Preserve the user's work, accoun
 
 ## Choose input
 
-Prefer `agent-desktop` with headed input for desktop and web UI. Honor tool, device and focus limits. Before using desktop tools, read [Desktop interaction](references/desktop-interaction.md). Before a visible launch or taking focus, announce the app, actions and estimated duration, allow time to respond, group foreground work and announce completion. Close only instances you started.
+For desktop and web UI, prefer screenshot-guided `agent-desktop` input when the user explicitly authorizes foreground interaction. Read [Desktop interaction](references/desktop-interaction.md) before using desktop tools. Respect tool, device and focus limits.
 
-Verify the focused window before input and the visible result afterward. Pause if focus changes. Never blindly repeat an uncertain action. Use native input for system interactions and inspect native dialogs directly. Record semantic actions as assisted.
+Before a visible launch or taking focus, announce the app, actions and estimated duration, allow time to respond, group foreground work and announce completion. Close only instances you started. Use native input for system interactions.
 
 If the CLI is unavailable or unsuitable, try native computer use. For web content, a screenshot-guided browser can continue the walkthrough. Respect headless-only requests and permission denials across tools. Explain any switch and identify native steps left unverified.
 

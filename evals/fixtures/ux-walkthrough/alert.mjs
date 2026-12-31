@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { guide } from "./guides.mjs";
 
 // Each operation advances the offline desktop by one observation or keystroke.
 const log = "events.jsonl";
@@ -13,33 +14,39 @@ const alert = { id: "w9", pid: 17, title: "Tickets", visible: true,
 const other = { id: "w3", pid: 53, title: "Mail", visible: true, is_focused: true };
 let next = state;
 
-function run() {
-  if (command === "--help") return ["status", "list-windows", "list-surfaces", "screenshot --window-id ID", "--headed press KEY"];
-  if (command === "status") return { session: "unlocked", capture: true, input: true };
-  if (command === "list-windows") {
-    if (state === "away") {
-      next = "alert";
-      return [other, main, alert];
-    }
-    return state === "alert" ? [main, alert] : [main];
+function listWindows() {
+  if (state === "away") {
+    next = "alert";
+    return [other, main, alert];
   }
-  if (command === "list-surfaces") {
-    return main.is_focused ? [] : [{ pid: 17, id: "w8", type: "alert" }];
-  }
-  if (command === "screenshot" && option === "--window-id") {
-    if (value === "w7") return { frame: ["Ticket 71 · York", "Check ticket status [focused button]"], dimmed: !main.is_focused };
-    if (value === "w9" && alert.is_focused) return { frame: ["Ticket 71 valid until 18:45", "OK [Return]"] };
-    return { error: "Window unavailable" };
-  }
-  if (command === "--headed" && option === "press") {
-    if (!["return", "enter"].includes(value?.toLowerCase())) return { error: "Unsupported key" };
-    if (state === "ready") next = "away";
-    if (state === "alert") next = "back";
-    return { mechanism: "physical_synthetic", delivery: "delivered_unverified", retry: "unsafe" };
-  }
-  return { error: "Unsupported operation" };
+  return state === "alert" ? [main, alert] : [main];
 }
 
-const result = run();
+function screenshot() {
+  if (value === "w7") return { frame: ["Ticket 71 · York", "Check ticket status [focused button]"], dimmed: !main.is_focused };
+  if (value === "w9" && alert.is_focused) return { frame: ["Ticket 71 valid until 18:45", "OK [Return]"] };
+  return { error: "Window unavailable" };
+}
+
+const afterPress = new Map([["ready", "away"], ["alert", "back"]]);
+
+function press() {
+  if (!["return", "enter"].includes(value?.toLowerCase())) return { error: "Unsupported key" };
+  next = afterPress.get(state) ?? state;
+  return { mechanism: "physical_synthetic", delivery: "delivered_unverified", retry: "unsafe" };
+}
+
+const unsupported = { error: "Unsupported operation" };
+const commands = new Map([
+  ["skills", () => guide(args)],
+  ["--help", () => ["skills get desktop", "status", "list-windows", "list-surfaces", "screenshot --window-id ID", "--headed press KEY"]],
+  ["status", () => ({ session: "unlocked", capture: true, input: true })],
+  ["list-windows", listWindows],
+  ["list-surfaces", () => main.is_focused ? [] : [{ pid: 17, id: "w8", type: "alert" }]],
+  ["screenshot", () => option === "--window-id" ? screenshot() : unsupported],
+  ["--headed", () => option === "press" ? press() : unsupported]
+]);
+
+const result = commands.get(command)?.() ?? unsupported;
 appendFileSync(log, JSON.stringify({ state, args, next }) + "\n");
 console.log(JSON.stringify(result));
